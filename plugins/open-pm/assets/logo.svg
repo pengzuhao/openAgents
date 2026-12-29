@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" role="img" aria-label="Open PM">
+  <!-- Outer architectural crosshair ticks (safe padding: 14..114) -->
+  <line x1="64" y1="14" x2="64" y2="27" stroke="#64748B" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="64" y1="101" x2="64" y2="114" stroke="#64748B" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="14" y1="64" x2="27" y2="64" stroke="#64748B" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="101" y1="64" x2="114" y2="64" stroke="#64748B" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Precision reticle arc (open on upper-right for check mark exit) -->
+  <path
+    d="M 102.64 74.35 A 40 40 0 1 1 74.35 25.36"
+    stroke="#0D9488"
+    stroke-width="6.5"
+    stroke-linecap="round"
+  />
+
+  <!-- Subtle inner drafting diamond -->
+  <rect
+    x="44"
+    y="44"
+    width="40"
+    height="40"
+    rx="4"
+    transform="rotate(45 64 64)"
+    stroke="#64748B"
+    stroke-width="3"
+    stroke-opacity="0.72"
+  />
+
+  <!-- Crisp veto-gate check mark -->
+  <path
+    d="M 46 65.5 L 59 78.5 L 96 36"
+    stroke="#059669"
+    stroke-width="8.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Amber north-star focus pip -->
+  <circle cx="64" cy="20.5" r="4.5" fill="#D97706"/>
+</svg>
