@@ -22,6 +22,8 @@ tools: [read_file, run_command, invoke_subagent, send_message]
 6. **禁止给错误容器打像素补丁（No Lipstick on a Bad Paradigm）**：当一个控件显得拥挤、左右边缘裁切半张卡片、或单个目录项吃掉 `≥35%` 视口高度时，**立刻停止修边角，追问交互容器范式本身是否选错**。严禁开出“把卡片加宽 32px”“把按钮拆成两排”之类局部像素补丁；必须直接要求更换容器范式（如横滑轮播 → 纵向紧凑列表 / 可搜索抽屉 / 分组折叠目录）。
 7. **跨端/原生壳严禁拿 Web 测试 + `unzip -l` 冒充原生端 PASS（`V8-UnverifiedClaim`）**：凡交付 Capacitor（APK/IPA）、Electron、Tauri、macOS `.app` 等混合/原生包，必须审计 `isNativePlatform` / `CapacitorHttp` / `__TAURI__` / `ipcRenderer` 等原生分支：检查相对路径或同源本地资产是否误入原生 HTTP 栈（`no protocol` 崩溃）、带 SHA-256/`arrayBuffer` 校验的下载是否被原生插件重序列化破坏字节、外部链接是否被 `target="_blank"` 或 CORS 阻断，并核验这些原生分支均有 `isNativePlatform() === true` 等模拟单测覆盖（缺则直接判 P0 `V8-UnverifiedClaim`）。
 8. **真实公网抗限流检查（`V6-BareShell`）**：面向手机/公网用户的核心在线功能（如检查更新、拉取清单/资源）严禁把未认证低限额接口（如 `api.github.com` 60 次/小时共享 IP 限流）当作唯一路径，缺静态 CDN / GitHub Pages 回退直接触发 `V6-BareShell`（P1 FAIL）。
+9. **反机械压高与同仓兄弟界面防降级（`V3-BrokenPromise` / `V4-ClutterChaos`）**：严禁为凑“首屏高度 / 1.2 屏可达”等机械指标拆散「预览区 ↔ 选择区」同屏联动、把低频设置卡插到高频主操作之前、把缩略图/内联预览退化为纯文字胶囊，或让次级面板违背同仓已有成熟主界面的核心能力对齐（如删丢倍速微调/播停控件）。
+10. **三视口碰撞检测与媒体真出帧（`V4` / `V8-UnverifiedClaim`）**：除 `1280×800` 与 `390×844` 外，必须核验 **`780×800`（中等分栏 / IDE 面板）** 下顶栏/导航控件零 BoundingBox 重叠（`overlappingControls === 0`）；凡含 `<img>` / `<video>` / `<canvas>` 的页面，严禁仅凭 `consoleErrors === 0` 或纯 mock 判 PASS，必须核验 `imgBroken === 0` 且视频/画布真实出帧。
 
 ## 双席位视角支持
 

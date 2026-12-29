@@ -45,8 +45,10 @@
 - “应该没问题 / 理论上可行”
 - “Web 端 Playwright 全绿 + `unzip -l` 检查了包内文件，APK/IPA 应该没问题”
 - “mock 了 403 报错文案，公网限流就算处理好了”
+- “mock 下 console 无报错，视频/画布应该能播”
+- “为了压高度把缩略图改成了纯文字标签并把设置挪到顶部”
 
-## 反盲测误判五铁律（v0.4.0）
+## 反盲测误判七铁律（v0.5.0）
 
 1. **反 README 洗脑 / 反 Demo 玩具（`V6-BareShell`）**  
    绝不把作者在 README 里的自我降级声明当成验收基线。若 README 写“内置 100 词，其余请自行导入 CSV”，**严禁**因为“100 个词确实能显示”就判 PASS。必须按该产品品类的真实完整使用生命周期验收：背词应用只内置 100 词，用户 2–3 天就会刷空并被迫满网找 CSV——这就是 Demo 玩具，直接触发 `V6-BareShell`（P1 FAIL）。
@@ -58,6 +60,10 @@
    凡交付 Capacitor（APK/IPA）、Electron、Tauri、macOS `.app` 等混合/原生包，Seat-2 必须执行 **原生运行时分支审计**：扫描 `isNativePlatform`、`CapacitorHttp`、`__TAURI__`、`ipcRenderer` 等分支，逐项核查：① 相对路径（`./`、`/`）或同源本地打包资产是否误入原生 HTTP 栈导致 `no protocol` 崩溃；② 带字节/哈希校验（SHA-256 / `arrayBuffer`）的下载是否被原生插件自动 JSON 解析重序列化破坏校验和；③ WebView 外部链接/下载是否被 `target="_blank"` 或 CORS 阻断；④ **所有原生运行时分支是否均有 `isNativePlatform() === true` 等模拟单测覆盖**（缺原生分支单测直接判 P0 `V8-UnverifiedClaim`）。未连真机/模拟器实跑时，裁决表必须诚实标注 `Web-Verified Only（原生端仅通过原生分支代码+单测审计，尚未真机实跑）`。
 5. **真实公网抗限流弹性（`V6-BareShell` P1）**  
    面向手机/公网用户的核心在线功能（检查更新、远端清单/资源拉取）严禁把未认证低限额接口（如 `api.github.com` 60 次/小时共享 IP 限流）当作唯一路径，必须具备静态 CDN / GitHub Pages 回退路径，否则触发 P1 `V6-BareShell`。
+6. **反机械压高与反降级改造（`V3-BrokenPromise` / `V4-ClutterChaos`）**  
+   严禁为了凑“首屏高度 / 1.2 屏可达”等机械指标而拆散「预览区 ↔ 选择区」同屏联动、把低频设置卡硬插到高频主操作之前、把缩略图/内联预览退化为纯文字胶囊，或让次级面板违背同仓已有成熟主界面（Sibling UI）的核心排版与高频能力对齐（如丢掉倍速微调、缩略图预览）。
+7. **三视口碰撞检测与媒体真出帧门禁（`V4-ClutterChaos` / `V8-UnverifiedClaim`）**  
+   除 `1280×800` 与 `390×844` 外，**必测 `780×800`（中等分栏 / IDE 面板）** 并执行顶栏/导航交互控件 BoundingBox 重叠检测（专杀“第 6 个 Tab 压住搜索框”类 bug）；凡含 `<img>` / `<video>` / `<canvas>` 的界面，严禁仅凭 `consoleErrors === 0` 或纯 mock 放行，必须核验图片 `naturalWidth > 0` 与视频/画布真实出帧（有真实本地资产服务时禁止绕过加载判 PASS）。
 
 ## 边界判定速查
 

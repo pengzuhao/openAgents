@@ -17,8 +17,8 @@
 | 命令 | 场景 | 核心产出与闸门 |
 | --- | --- | --- |
 | `/pm-kickoff` | 新项目 0→1 立项 | 调 `pm-scout` 调研 -> 追问边界 -> 生成 1 页 `.pm/SPEC.md` 与 `.pm/NON_NEGOTIABLES.md` -> UI 项目输出 2–3 版可交互 HTML 原型 -> **人工拍板后才允许开工** |
-| `/pm-refactor` | 半成品诊断与重构 | 盘点现状与逆向提取隐性约定 -> 输出 `.pm/REFACTOR_PLAN.md`（必删冗余 / 不可回归约定 / 重构方案）-> 同步锁定 `.pm/NON_NEGOTIABLES.md` -> **确认后动手** |
-| `/pm-review` | 尾部独立盲测验收（v0.4.0） | Step 0 预采共享冷证据包（`skills/pm-review/scripts/collect_evidence.mjs`）-> Tier 1 双席并行（`≤ 12` 轮 / 审图 `≤ 6–8` 张）/ Tier 2 Scope Lock（`≤ 6` 轮）/ Tier 3 尾项定向脚本收口；含原生壳分支审计、公网限流回退检查与两段式发版门禁 |
+| `/pm-refactor` | 半成品诊断与重构（v0.5.0） | 盘点现状与**同仓兄弟界面基线**、逆向提取隐性约定（含视觉/交互资产） -> 输出 `.pm/REFACTOR_PLAN.md`（必删冗余 / 不可回归约定 / 禁止降级的重构方案）-> 同步锁定 `.pm/NON_NEGOTIABLES.md` -> **确认后动手** |
+| `/pm-review` | 尾部独立盲测验收（v0.5.0） | Step 0 三视口预采（`1280×800` / `780×800` / `390×844` + 控件碰撞 + 图片/画布真出帧探针，`skills/pm-review/scripts/collect_evidence.mjs`）-> Tier 1 双席并行 / Tier 2 Scope Lock / Tier 3 尾项定向脚本收口；含 `[局部修复]` vs `[范式替换]` 改造分流、反机械压高保护、原生壳分支审计与公网限流回退检查 |
 
 ## V1–V8 一票否决红线
 

@@ -20,15 +20,16 @@ description: "零上下文双席位毒舌产品盲测验收：按 V1–V8 红线
 3. `.pm/SPEC.md` 与 `.pm/NON_NEGOTIABLES.md`（若存在；不存在则明确告知“无契约文档”）；Round-2 起另附 `.pm/FINDINGS.md`
 4. 匹配的领域镜片路径：`../pm-kickoff/references/lenses/*.md`（如 `../pm-kickoff/references/lenses/web-and-mcp-ui.md`）与一票否决细则：`references/veto-rubric.md`
 
-## Step 0：证据预采分离（1 次采集，双席共享）
+## Step 0：证据预采分离（1 次采集，双席共享 · v0.5.0）
 
-在派发 `pm-critic` 之前，由编排者（或低延迟脚本）**只跑 1 次** `scripts/collect_evidence.mjs`（典型耗时 `≤ 20s`），单次启动 Chromium 采集双视口（`1280×800` / `390×844`）基础截图、横向溢出、热区高度、`console`/`pageerror`/HTTP `>= 400` 与 Service Worker 状态，落盘至会话 `scratch/evidence/`：
+在派发 `pm-critic` 之前，由编排者（或低延迟脚本）**只跑 1 次** `scripts/collect_evidence.mjs`（典型耗时 `≤ 25s`），单次启动 Chromium 采集**三视口（`1280×800` / `780×800` 中等分栏 / `390×844`）**基础截图、横向溢出、**顶栏/导航交互控件 BoundingBox 重叠检测（`overlappingControls`）**、**图片/视频/画布真出帧审计（`mediaAudit`）**、热区高度、`console`/`pageerror`/HTTP `>= 400` 与 Service Worker 状态，落盘至会话 `scratch/evidence/`：
 
 ```bash
 node scripts/collect_evidence.mjs \
   --url http://127.0.0.1:4173/ \
   --out <session-scratch>/evidence \
   --repo <target-repo-dir>
+  # 可选：--executable-path "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ```
 
 > 若项目另有客观构建/单测/分片/原生包检查，也统一由编排者只跑 1 次并把客观数字（不含任何辩解）随冷证据包一起下发，**彻底杜绝双席各自重复跑 33 分片校验、APK 解包与基础视口巡检**。
@@ -75,9 +76,12 @@ node scripts/collect_evidence.mjs \
 4. **跨端原生包实测边界与两段式发版门禁（v0.4.0）**：凡交付 APK/IPA/桌面安装包且沙箱未连真机/模拟器实跑时，报告**必须**显式标注 `Web-Verified Only（未真机实跑）`；默认**先本地打包 + 本地 commit 交用户 1 分钟真机冒烟确认**，再推公开 GitHub Release（仅在用户明确指令“直接发版/发布 release”时跳过真机等待并保留风险说明）。
 5. 若需返工：提醒开发者修复后再跑新一轮盲测。
 
-## 有界返工闭环与收敛协议
+## 有界返工闭环、改造分流与收敛协议
 
-1. **达标即停，不刷多余轮次**：第 1 轮修复并经独立验证达到 **`0 P0 + 0 P1 + ≥ 7.0`**（或定项复验确认全部 P0/P1 已闭环且无新回归）后**立即放行**，不再反复跑重型全量双席盲测；仅在发大版本或大改前重新触发 `/pm-review`。
+1. **改造分流与既有设计防退化闸口（v0.5.0）**：
+   - **`[局部修复]`**（修 Bug / 计数矛盾 / 报错恢复 / 错别字 / 单行 CSS 碰撞）：确认后可直接派工程修复。
+   - **`[范式替换]` / 主布局重排 / 涉及同仓兄弟界面差异**：**严禁直接丢给工程自由发挥重写 UI**；必须先列出**「同仓基线 + 本次必保的既有视觉/交互资产（缩略图、预览舞台、微调控件等）」**并给出视觉/布局确认后再动业务代码。
+2. **达标即停，不刷多余轮次**：第 1 轮修复并经独立验证达到 **`0 P0 + 0 P1 + ≥ 7.0`**（或定项复验确认全部 P0/P1 已闭环且无新回归）后**立即放行**，不再反复跑重型全量双席盲测；仅在发大版本或大改前重新触发 `/pm-review`。
 2. **第 2 轮起范围冻结（Scope Lock）**：
    - **第 1 轮**：全量扫刺，把真实缺陷一次性捞全、攒批并行修复。
    - **第 2 轮起**：**冻结新增意见**——仅核验「上一轮 P0/P1 是否修通」与「本次改动是否引入新回归」。新冒出的主观优化/体验偏好（P2）一律记入 Backlog，**严禁阻断放行**。
