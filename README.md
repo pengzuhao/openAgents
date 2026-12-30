@@ -2,13 +2,13 @@
 
 面向 **Antigravity** 的原生可扩展多角色 Agent 插件仓。每个角色套件以独立插件形式存放在 `plugins/` 下，遵循官方 `plugin.json` Schema，可直接通过 `agy plugin validate --strict` 校验并安装到 `$HOME/.gemini/config/plugins`。
 
-## 首期主力插件：`open-pm`（v0.4.0）
+## 首期主力插件：`open-pm`（v0.7.0）
 
-有主见的产品经理 Agent 套件，覆盖产品全生命周期把关：
+有主见、领域无关的通用产品经理 Agent 套件，覆盖产品全生命周期把关：
 
-- **立项减法（`/pm-kickoff`）**：`pm-scout` 竞品侦察 -> `pm-director` 边界拷问、1 页 `.pm/SPEC.md` + `.pm/NON_NEGOTIABLES.md` -> UI 项目多版可交互 HTML 原型拍板。
-- **半成品手术（`/pm-refactor`）**：逆向提取隐性约定，输出 `.pm/REFACTOR_PLAN.md`，分清必删冗余、必保承诺与重构方案。
-- **独立盲测（`/pm-review`）**：预采共享冷证据包（`collect_evidence.mjs`）-> 三级复验分档（Tier 1 双席并行 / Tier 2 Scope Lock / Tier 3 尾项定向收口），对照 V1–V8 红线、跨端原生分支审计与公网抗限流弹性一票否决。
+- **立项减法（`/pm-kickoff`）**：`pm-scout` 竞品侦察 -> `pm-director` 边界拷问与实证定标、1 页 `.pm/SPEC.md` + `.pm/NON_NEGOTIABLES.md` -> UI 项目多版可交互 HTML 原型拍板。
+- **半成品手术（`/pm-refactor`）**：逆向提取隐性约定与规范主交互面基线，输出 `.pm/REFACTOR_PLAN.md`，分清必删冗余、必保承诺与范式替换方案。
+- **独立盲测（`/pm-review`）**：预采共享证据包（`collect_evidence.mjs`）-> 三级复验分档（Tier 1 双席并行 / Tier 2 Scope Lock / Tier 3 尾项定向收口），依据 SSOT `veto-rubric.md`（六大通用产品公理 + V1–V8 红线）与运行载体边界校验一票否决。
 
 详情见 [plugins/open-pm/README.md](plugins/open-pm/README.md)。
 

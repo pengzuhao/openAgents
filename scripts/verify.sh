@@ -71,9 +71,10 @@ else
   echo "$VALIDATE_OUT" >&2
 fi
 
-# Positive checks 2-5: stdlib Python validator
+# Positive checks 2-7: stdlib Python validator
 if python3 - "$REPO_ROOT" "$PLUGIN_DIR" <<'PY'
 import glob
+import json
 import os
 import re
 import sys
@@ -247,6 +248,72 @@ for root, dirs, files in os.walk(repo_root):
 if len(errors) == hygiene_errors_before:
     checks_passed.append(f"repo hygiene scan ({scanned_files} text files)")
 
+# Check 6: no leaked project/framework-specific tokens under plugins/open-pm/
+# Construct tokens dynamically so this script does not self-match its own scan.
+leaked_tokens = [
+    ".ml-" + "topbar",
+    "agy-" + "pet",
+    "Capacitor" + "Http",
+    "isNative" + "Platform",
+    "\u5728\u7ebf\u89d2\u8272\u5305",
+    "api." + "github.com",
+]
+leak_errors_before = len(errors)
+plugin_text_files = 0
+for root, dirs, files in os.walk(plugin_dir):
+    dirs[:] = [d for d in dirs if d not in (".git",)]
+    for fn in files:
+        fpath = os.path.join(root, fn)
+        rel = os.path.relpath(fpath, repo_root)
+        try:
+            with open(fpath, "r", encoding="utf-8") as f:
+                body = f.read()
+        except UnicodeDecodeError:
+            continue
+        plugin_text_files += 1
+        for tok in leaked_tokens:
+            if tok in body:
+                errors.append(f"leak guard: forbidden token '{tok}' found in {rel}")
+if len(errors) == leak_errors_before:
+    checks_passed.append(f"plugin leak guard ({plugin_text_files} files)")
+
+# Check 7: collect_evidence.mjs version matches plugin.json version
+version_errors_before = len(errors)
+manifest_path = os.path.join(plugin_dir, "plugin.json")
+collector_path = os.path.join(
+    plugin_dir, "skills", "pm-review", "scripts", "collect_evidence.mjs"
+)
+try:
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    plugin_version = str(manifest.get("version", "")).strip()
+    if not plugin_version:
+        errors.append("version sync: plugin.json missing 'version'")
+except Exception as e:
+    plugin_version = ""
+    errors.append(f"version sync: failed to read plugin.json: {e}")
+
+try:
+    with open(collector_path, "r", encoding="utf-8") as f:
+        collector_src = f.read()
+    m_field = re.search(r"version:\s*['\"]([^'\"]+)['\"]", collector_src)
+    m_comment = re.search(r"open-pm v([0-9]+\.[0-9]+\.[0-9]+)", collector_src)
+    if not m_field:
+        errors.append("version sync: collect_evidence.mjs missing JSON version field")
+    elif plugin_version and m_field.group(1) != plugin_version:
+        errors.append(
+            f"version sync: collect_evidence.mjs version '{m_field.group(1)}' != plugin.json '{plugin_version}'"
+        )
+    if m_comment and plugin_version and m_comment.group(1) != plugin_version:
+        errors.append(
+            f"version sync: collect_evidence.mjs header comment 'v{m_comment.group(1)}' != plugin.json 'v{plugin_version}'"
+        )
+except Exception as e:
+    errors.append(f"version sync: failed to read collect_evidence.mjs: {e}")
+
+if len(errors) == version_errors_before:
+    checks_passed.append(f"collector version sync ({plugin_version})")
+
 for msg in checks_passed:
     print(f"[PASS] {msg}")
 if errors:
@@ -255,7 +322,7 @@ if errors:
     sys.exit(1)
 PY
 then
-  PASS_COUNT=$((PASS_COUNT + 4))
+  PASS_COUNT=$((PASS_COUNT + 6))
 else
   FAIL_COUNT=$((FAIL_COUNT + 1))
 fi

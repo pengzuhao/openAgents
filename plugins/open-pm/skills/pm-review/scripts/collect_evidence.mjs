@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * open-pm v0.5.0 — Shared Cold Evidence Collector for Dual-Seat /pm-review
+ * open-pm v0.7.0 — Shared Cold Evidence Collector for Dual-Seat /pm-review
  *
  * Launches Chromium ONCE to collect baseline desktop (1280x800), mid-pane (780x800),
  * and mobile (390x844) screenshots plus machine-verifiable DOM/console/network/SW/
@@ -236,7 +236,7 @@ async function inspectViewport(browser, opts) {
     // BoundingBox overlap check for topbar / header / nav interactive controls
     const chromeSet = new Set();
     const chromeContainers = document.querySelectorAll(
-      'header, nav, [role="tablist"], .topbar, .ml-topbar',
+      'header, nav, [role="tablist"], [role="toolbar"], .topbar, .navbar, .app-header',
     );
     for (const container of chromeContainers) {
       for (const el of container.querySelectorAll(controlSelector)) {
@@ -386,7 +386,7 @@ async function main() {
     const allViewports = [desktop, midPane, mobile];
     const summary = {
       ok: true,
-      version: '0.5.0',
+      version: '0.7.0',
       collectedAt: new Date().toISOString(),
       url: args.url,
       repo: args.repo,
