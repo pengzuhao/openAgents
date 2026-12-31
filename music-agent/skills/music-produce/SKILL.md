@@ -1,43 +1,45 @@
 ---
 name: music-produce
-description: Phase 0 open-model shootout benchmarking, remote GPU job orchestration, anti-artifact instrumentation checks, and declarative JSON multi-track stem packaging.
+description: Phase 0 开源模型同题盲测、源模型能力天花板止损阀、远端 GPU 任务编排、抗伪影配器审查及声明式 JSON 多轨分轨打包。
 ---
 
 # music-produce
 
-Use this skill to execute controlled open-source audio generation workflows without overloading lightweight local laptops or locking into paid commercial software.
+使用本技能执行可控的开源音频生成流程，避免拖垮轻薄本地笔记本，也不被商业闭源 SaaS 绑定。
 
-## Reference
+## 参考文档
 
-- [`references/open-model-shootout.md`](references/open-model-shootout.md) — Phase 0 blind shootout protocol, remote GPU blueprint, artifact failure modes, and declarative multi-track JSON schema.
-- Producer agent: [`../../agents/music-producer.md`](../../agents/music-producer.md)
-- Next stage: [`../music-master/SKILL.md`](../music-master/SKILL.md)
+- [`references/open-model-shootout.md`](references/open-model-shootout.md) — Phase 0 盲测协议、源模型能力天花板止损阀、远端 GPU 蓝图、伪影失效模式与声明式多轨 JSON Schema。
+- 制作 Agent：[`../../agents/music-producer.md`](../../agents/music-producer.md)
+- 下一阶段：[`../music-master/SKILL.md`](../music-master/SKILL.md)
 
-## Workflow
+## 工作流
 
-1. **Enforce remote-first open-model execution**  
-   Keep heavy inference on remote/cloud GPUs (e.g., scripted containers with pinned open-source model checkpoints, seeds, and VRAM ceilings). Never push paid SaaS tools by default or force multi-GB neural weights onto thin laptops.
-2. **Run Phase 0 Open-Model Shootout before bulk production**  
-   Whenever starting a new album batch—or when emotion, vocal naturalness, or rhythmic flow falls short—run 2–3+ current SOTA open-source candidates on the **exact same reference lyrics, section tags, BPM, key, and style prompt**. Keep outputs anonymized (`candidate_a`, `candidate_b`, `candidate_c`) for blind listening.
-3. **Screen for neural artifacts before locking a model/take**  
-   Check every shootout render for:
-   - Vocal gender or F0 register drift across sections
-   - Robotic autotune warble or metallic formant buzz
-   - Stem bleed (drums/reverb leaking into dry vocal stems)
-   - 2.8–4.5 kHz harshness, piercing sibilance, or thin bowed-string artifacts in dense high-BPM mixes
-4. **Export declarative multi-track studio bundles**  
-   Package each approved track as a declarative JSON studio config referencing:
-   - Separated stems (e.g., `vocals`, `drums`, `bass`, `keys`, `guitar`, `strings`, `fx`)
-   - Synchronized `.lrc` (line-level or word-level)
-   - Optional MIDI / tempo map
-   - Track gain, pan, bus sends, and target lossless FLAC master settings
-5. **Keep personal assets out of git**  
-   Verify `.gitignore` excludes raw prompts, rendered audio stems, model checkpoints, and personal listening profiles before writing any repository artifacts.
-6. **Hand off to mastering**  
-   Pass the locked stems, `.lrc`, and declarative JSON config into [`../music-master/SKILL.md`](../music-master/SKILL.md) for 24-bit 96 kHz / 192 kHz FLAC mastering and `audio_qc.py` validation.
+1. **坚持远端开源模型执行**  
+   重型推理放在远端/云端 GPU 上（使用带锁定开源模型权重、随机种子与 VRAM 上限的容器或脚本任务）。默认不强推付费 SaaS，也不把多 GB 权重硬塞到轻薄本地笔记本。
+2. **批量制作前先跑 Phase 0 开源模型盲测**  
+   每次启动新专辑批次——或只要发现情绪、人声自然度、咬字或律动不达标——必须用**完全相同的参考歌词、段落标签、BPM、调式与风格提示词**横向评测 2–4 个当前 SOTA 开源候选模型，输出匿名文件（`candidate_a`、`candidate_b`、`candidate_c`）用于盲听评分。
+3. **「源模型能力天花板止损阀」（硬性规则）**  
+   若盲测中连**未分轨的原始直出音频**都存在明显的 Auto-Tune/机械电音颤音、情绪扁平或节奏僵硬，**严禁在后期反复死磕 EQ、降噪或去齿音超过 1 轮**（过度后处理会摧毁人声电平稳定性与动态呼吸）。必须直接宣告触及源模型能力天花板，重开 Phase 0 测试更新的开源模型，或诚实建议用户暂缓等待。
+4. **锁定模型/成品前先排查神经伪影**  
+   逐一核查盲测与候选取样：
+   - 跨段落的人声性别或 F0 音域漂移
+   - 机械 Auto-Tune 颤音或金属共振峰 buzz
+   - 分轨串音（鼓组/混响渗入干声人声轨）
+   - 2.8–4.5 kHz 刺耳齿音，或高 BPM 密集混音中的尖锐独奏拉弦乐伪影
+5. **导出声明式多轨工程包**  
+   为每首过审曲目生成声明式 JSON 工程配置，引用：
+   - 独立分轨（如 `vocals`、`drums`、`bass`、`keys`、`guitar`、`strings`、`fx`）
+   - 同步 `.lrc`（行级或逐字级）
+   - 可选 MIDI / 速度映射
+   - 轨道增益、声像、总线发送以及目标无损 FLAC 母带参数
+6. **把个人资产挡在 Git 之外**  
+   落盘前确认 `.gitignore` 已排除原始提示词、渲染音频分轨、模型权重与个人歌单画像。
+7. **交接至母带阶段**  
+   将已锁定的分轨、`.lrc` 与声明式 JSON 配置送入 [`../music-master/SKILL.md`](../music-master/SKILL.md)，完成 24-bit 96 kHz / 192 kHz 无损 FLAC 母带与 `audio_qc.py` 校验。
 
-## Exit Criteria
+## 退出标准
 
-- Phase 0 shootout completed and winning model/seed justified with blind-listening notes (for new batches or vocal/flow regressions).
-- Zero unmitigated harsh/codec-prone instrument prompts remaining.
-- Declarative multi-track JSON bundle references valid relative paths for stems, `.lrc`, and optional MIDI.
+- 新批次或人声/律动回退场景已完成 Phase 0 盲测，并附带盲听结论与锁定模型/种子记录（若触发天花板止损阀，已明确记录原因并停止无效后处理）。
+- 无未处理的刺耳/高伪影风险配器提示词。
+- 声明式多轨 JSON 工程包中所有分轨、`.lrc` 与可选 MIDI 的相对路径合法有效。

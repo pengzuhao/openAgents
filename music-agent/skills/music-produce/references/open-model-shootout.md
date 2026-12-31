@@ -1,52 +1,63 @@
-# Phase 0 Open-Model Shootout & Multi-Track Production Reference
+# Phase 0 开源模型盲测与多轨制作规范
 
-## 1. Why Phase 0 Shootout Is Mandatory
+## 1. 为什么必须强制执行 Phase 0 盲测
 
-Never blindly commit an entire EP/album to one generative audio model. Even strong open-source releases vary dramatically across:
-- Vocal breathiness, vibrato restraint, and micro-timing emotion
-- Mandarin/English bilingual diction and tonal naturalness
-- Section transition coherence (`[intro-medium]` → 6-line `[verse]` → `[chorus]` → `[outro-medium]`)
-- Transient clarity and absence of metallic codec fizz
+绝不要盲目把整张 EP 或专辑押注在单一生成式音频模型上。即便是口碑不错的开源模型，在以下维度上的实际差距依然巨大：
+- 人声气声、颤音克制程度与微时值情绪起伏
+- 中英双语咬字与声调自然度
+- 段落过渡连贯性（`[intro-medium]` → 6 行 `[verse]` → `[chorus]` → `[outro-medium]`）
+- 瞬态清晰度与是否存在金属编解码碎响
 
-Run a Phase 0 shootout before bulk generation **and** whenever listening feedback reports flat emotion, unnatural vocals, or stiff rhythmic flow.
+在批量生成前，**以及**每次听感反馈出现情绪扁平、人声假或不顺耳、律动僵硬时，都必须执行 Phase 0 盲测。
 
-## 2. Controlled Shootout Protocol
+## 2. 受控同题盲测协议
 
-1. **Freeze one canonical test slice**:
-   - Exact same lyrics (one `[intro-medium]`, one 6-line two-stage `[verse]`, one `[chorus]`)
-   - Exact same BPM, key, vocal persona/F0 target, and warm instrumentation prompt
-   - Same target duration (e.g., 60–90 seconds)
-2. **Select 2–4 current SOTA open-source candidates**:
-   - Check latest open-weight checkpoints (e.g., current-gen open vocal-song, diffusion/flow-matching, or hybrid autoregressive audio models with permissible licenses).
-   - Pin exact repo/commit/checkpoint tag and inference precision (`bf16`/`fp16`).
-3. **Run remotely on cloud/remote GPU**:
-   - Keep lightweight laptops strictly for prompt editing, JSON assembly, `ffmpeg`/`libsoxr` DSP, and QC.
-   - Log VRAM usage, wall-clock render time, CFG/guidance settings, and fixed random seeds.
-4. **Blind A/B/C listening matrix**:
-   - Loudness-match candidates before listening so volume never biases judgment.
-   - Strip model names (`take_a.flac`, `take_b.flac`, `take_c.flac`).
-   - Score each 1–5 on:
-     - **Emotional credibility** (phrasing, dynamics, human breath)
-     - **Vocal naturalness & stability** (zero F0/gender drift, zero autotune warble)
-     - **Diction & groove** (clear consonants, natural pocket, bilingual smoothness)
-     - **Arrangement flow** (smooth lift from verse line 4 → lines 5–6 → chorus)
-     - **Acoustic cleanliness** (low 2.8–4.5 kHz harshness, minimal stem bleed)
-5. **Lock decision or iterate**:
-   - Record winner, rejected candidates, failure modes, and exact locked seed/params.
-   - If all candidates fail naturalness or diction, revise instrumentation/prompt or benchmark a newer open model before generating track 2.
+1. **冻结唯一基准切片**：
+   - 完全一致的歌词（一个 `[intro-medium]`、一个 6 行两段式 `[verse]`、一个 `[chorus]`）
+   - 完全一致的 BPM、调式、人声人设/F0 目标与温暖配器提示词
+   - 一致的目标时长（例如 60–90 秒）
+2. **筛选 2–4 个当前 SOTA 开源候选**：
+   - 关注最新开源权重（如当前一代开源演唱/歌曲生成、扩散/流匹配或混合自回归音频模型，确认许可协议可用）。
+   - 锁定精确的仓库/commit/权重标签与推理精度（`bf16`/`fp16`）。
+3. **在远端/云端 GPU 执行**：
+   - 轻薄本地笔记本仅用于提示词编辑、JSON 组装、`ffmpeg`/`libsoxr` DSP 与质检脚本。
+   - 完整记录 VRAM 占用、渲染耗时、CFG/引导参数与固定随机种子。
+4. **匿名 A/B/C 盲听打分矩阵**：
+   - 盲听前先做响度匹配，防止“更大声=更好听”的心理偏差。
+   - 隐去模型名称（`take_a.flac`、`take_b.flac`、`take_c.flac`）。
+   - 按 1–5 分逐项打分：
+     - **情绪可信度**（断句、动态、自然换气）
+     - **人声自然度与稳定性**（无 F0/性别漂移、无机械 Auto-Tune 颤音）
+     - **咬字与律动**（辅音清晰、踩点松弛、双语过渡顺滑）
+     - **编曲流畅度**（主歌第 4 行 → 第 5–6 行 → 副歌的自然抬升）
+     - **声学洁净度**（2.8–4.5 kHz 刺激度低、分轨串音少）
+5. **锁定决策或回退止损**：
+   - 记录胜出模型、淘汰候选、典型失效模式与锁定的种子/参数。
+   - 若所有候选在自然度或咬字上都不合格，先检查是否触发下方止损阀，再决定调整配器/提示词或切换更新的开源模型。
 
-## 3. Acoustic Anti-Artifact Guardrails
+## 3. 「源模型能力天花板止损阀」（硬性规则）
 
-| Artifact | Likely Cause | Mitigation |
+真实制作中最常见的无效消耗，是在**底模直出本身就不合格**的情况下，不断叠加后期插件企图“救活”音质：
+
+- **触发条件**：如果连**未分轨的原始直出音频**都存在明显的 **Auto-Tune/机械电音颤音**、**情绪扁平**或**节奏僵硬**。
+- **硬性禁令**：**严禁在后期反复死磕 EQ、降噪或去齿音超过 1 轮**。过度后处理无法凭空补出缺失的演技与自然共振峰，反而会严重破坏人声电平稳定性、呼吸感与相位纯净度。
+- **标准处置动作**：
+  1. 立刻停止无效精修，显式宣告触及**“源模型能力天花板”**；
+  2. 记录该模型的原始直出缺陷与至多 1 轮的对比尝试；
+  3. 重新打开 **Phase 0**，调研并同题盲测更新一代开源基座模型；或诚实建议用户**暂缓等待**更成熟的开源模型，避免烧掉算力与时间产出平庸成品。
+
+## 4. 抗伪影声学护栏
+
+| 伪影现象 | 常见诱因 | 应对措施 |
 | --- | --- | --- |
-| **Vocal gender / F0 drift** | Ambiguous register prompt or abrupt octave jump | State exact vocal range/register (e.g., warm baritone, mellow alto), match key to range, avoid wide leaps in `[verse]` |
-| **Robotic autotune warble** | Over-dense melisma or aggressive CFG/guidance | Lower guidance slightly, shorten hyper-dense syllables, switch to open vowels on holds |
-| **Stem bleed** | Over-wet stereo reverb or crowded 200–4000 Hz arrangement | Request dry/close lead vocal, separate harmonic voices by register, re-run stem separation cleanly if needed |
-| **2.8–4.5 kHz harshness / sibilance** | Piercing bowed strings in fast mixes, bright cymbals, harsh codec highs | Swap solo high strings for warm cello/legato pads or felt piano; apply smooth dynamic/static 3.4 kHz de-harsh in mastering |
+| **人声性别 / F0 漂移** | 音域提示模糊或跨八度大跳 | 明确写清人声声部与质感（如温暖男中音、醇厚女中音），调式贴合舒适音域，避免 `[verse]` 大跳 |
+| **机械 Auto-Tune 颤音** | 过于密集的转音或过高的 CFG/引导强度 | 适当降低引导强度、减少拗口密字、在长音处改用开口元音（如源模型直出仍严重则触发止损阀） |
+| **分轨串音** | 立体声混响过湿或 200–4000 Hz 织体过于拥挤 | 提示词要求干声/近麦主唱，按音区拉开和声乐器，必要时重跑干净的分轨分离 |
+| **2.8–4.5 kHz 刺耳 / 齿音** | 快节奏密集混音里的尖锐独奏拉弦乐、过亮镲片、编解码高频毛刺 | 把尖锐高音弦乐替换为温暖大提琴、连奏铺底或毛毡钢琴；母带中用平滑的 3.4 kHz 去刺耳处理 |
 
-## 4. Declarative Multi-Track JSON Studio Schema (Example)
+## 5. 声明式多轨 JSON 工程 Schema（示例）
 
-Store per-track project bundles declaratively (paths relative to the gitignored project directory):
+使用声明式结构组织单曲工程包（路径相对于已加入 `.gitignore` 的项目目录）：
 
 ```json
 {
@@ -82,10 +93,10 @@ Store per-track project bundles declaratively (paths relative to the gitignored 
 }
 ```
 
-## 5. Git Hygiene Checklist
+## 6. Git 卫生清单
 
-Add local creative folders to `.gitignore` in user production repos:
+在用户的实际制作仓库中，请将以下本地创作目录加入 `.gitignore`：
 - `workspace/` / `assets-local/`
 - `stems/` / `masters/` / `shootout/`
 - `*.flac` / `*.wav` / `*.safetensors` / `*.ckpt`
-- Personal playlist exports and raw prompt logs
+- 个人歌单导出与原始提示词日志

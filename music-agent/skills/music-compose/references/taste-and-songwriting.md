@@ -1,62 +1,70 @@
-# Taste Clustering & Grounded Songwriting Reference
+# 口味聚类与扎实作词规范
 
-## 1. Playlist Taste Clustering & Album Diversity Matrix
+## 0. Step 0「真实歌单核对与口味确认闸门」
 
-When planning an EP or album (3+ tracks), decompose user taste references into orthogonal clusters instead of repeating one favorite mood:
+只要创作输入涉及用户歌单、历史红心导出或外部参考列表，**必须**在进入任何专辑规划或作词步骤之前执行本闸门：
 
-| Dimension | Minimum Spread Across Album | Anti-Collapse Rule |
+1. **真实解析并回显样本**：从数据源实际读取后，列出具有代表性的真实曲目样本（例如前 8–15 首或各情绪分段抽样：歌名、艺人、语言、大致曲风/节奏特征，以及实际成功解析的曲目总数与读取失败数）。
+2. **输出口味画像摘要**：用简洁语言总结核心听感倾向（常驻 BPM 范围、人声质感、常见配器、情绪温度与明确排斥的雷区）。
+3. **等待显式确认**：明确询问用户 **“以上歌单内容是否没读错？提炼出的口味方向是否对味？”**。只有在用户确认后才允许进入专辑规划与歌词写作；若发现读取错位、串号或漏读，立即停下重新定位数据源，严禁脑补或将错就错。
+
+## 1. 歌单口味聚类与专辑多样性矩阵
+
+规划 EP 或专辑（3 首及以上）时，将用户的口味参考拆解为彼此正交的聚类，避免全专重复同一种情绪模板：
+
+| 维度 | 专辑最小拉开跨度 | 防塌缩规则 |
 | --- | --- | --- |
-| **Mood / Scene** | Contrast intimate stillness, kinetic motion, bittersweet reflection, warmth | No two adjacent tracks share the same emotional temperature |
-| **BPM Band** | At least 3 distinct bands (e.g., 68–82 ballad, 92–108 mid-tempo groove, 114–128 drive) | Avoid clustering >40% of tracks inside ±8 BPM |
-| **Key / Mode** | Mix major, minor, Dorian/Mixolydian or modal lifts | Do not repeat the same tonic + mode back-to-back |
-| **Vocal Persona & F0** | Define comfortable register, breathiness, chest/head mix | Lock gender/F0 range per track to guard against model drift |
-| **Instrumentation** | Rotate lead harmonic voice (felt piano, acoustic guitar, Rhodes, analog poly, cello/legato) | Vary drum texture (brush, live dry kit, rimshot, minimal pulse, no drums) |
+| **情绪 / 场景** | 对比私密静谧、动能推进、微苦回望、松弛暖意等 | 相邻两首不得处于相同情绪温度 |
+| **BPM 区间** | 至少 3 个明显频段（如 68–82 抒情、92–108 中速律动、114–128 推进） | 避免超过 40% 曲目扎堆在 ±8 BPM 范围内 |
+| **调式 / 音阶** | 混用大调、小调、Dorian / Mixolydian 或调式色彩转换 | 禁止连续两首使用完全相同的主音 + 调式 |
+| **人声人设与 F0** | 明确舒适音域、气声比例、胸声/头声混合位置 | 单曲锁定性别与 F0 音域，防止模型漂移 |
+| **配器面板** | 轮换主导和声乐器（毛毡钢琴、木吉他、Rhodes、模拟多复音、大提琴/连奏弦乐） | 拉开鼓组质感（鼓刷、干声实录鼓、边击、极简脉冲、无鼓） |
 
-Store personal taste exports, playlist dumps, prompts, and generated lyric drafts inside a gitignored workspace folder (for example, `workspace/` or `assets-local/`). Keep plugin files and public repos strictly free of private playlist URLs, IDs, or personal usernames.
+个人口味导出、歌单数据、提示词与歌词草稿应保存在已加入 `.gitignore` 的本地工作目录（例如 `workspace/` 或 `assets-local/`）。插件文件与公共仓库中严禁出现私密歌单 URL、ID 或个人用户名。
 
-## 2. AI Cliché Blacklist (Banned Hollow Filler)
+## 2. AI 套话黑名单（禁用空洞填充词）
 
-Avoid these overused generative lyric tropes unless the user explicitly demands a satirical/retro reference:
+除非用户明确要求复古戏仿或反讽，否则禁用以下泛滥的生成式歌词陈词滥调：
 
-- **English**: *neon rain / neon lights*, *stardust*, *eclipse*, *chasing shadows*, *shattered mirrors*, *echoing void*, *symphony of silence*, *drowning in the dark*, *cyber dreams*, *infinite cosmos*, *rising from the ashes*, *broken wings*, *whispers in the wind*, *electric veins*, *time stands still*.
-- **Mandarin (equivalent hollow tropes)**: *霓虹雨/霓虹灯*, *星尘*, *月食/日食*, *追逐影子*, *破碎的镜子*, *虚空回响*, *寂静的交响*, *堕入黑暗*, *赛博梦境*, *灰烬重生*, *折翼*, *风中低语*, *时间静止*.
+- **英文**：*neon rain / neon lights*, *stardust*, *eclipse*, *chasing shadows*, *shattered mirrors*, *echoing void*, *symphony of silence*, *drowning in the dark*, *cyber dreams*, *infinite cosmos*, *rising from the ashes*, *broken wings*, *whispers in the wind*, *electric veins*, *time stands still*。
+- **中文**：*霓虹雨/霓虹灯*、*星尘*、*月食/日食*、*追逐影子*、*破碎的镜子*、*虚空回响*、*寂静的交响*、*堕入黑暗*、*赛博梦境*、*无限宇宙*、*灰烬重生*、*折翼*、*风中低语*、*时间静止*。
 
-### Replacement Principle: Sensory Grounding
+### 替代原则：感官锚定
 
-Replace vague abstractions with:
-1. **Specific object**: chipped ceramic mug, folded ferry ticket, brass coat hook, fogged windshield.
-2. **Real time & weather**: 6:40 AM radiator hiss, humid dusk after bus brakes, salt crust on a windowsill.
-3. **Human micro-action**: leaving the kettle half-full, turning a key twice, rolling down one inch of window.
-4. **Unspoken contrast**: show distance through what stays unsaid instead of declaring "my heart is broken."
+用以下四类具体细节替代空泛抒情：
+1. **具体物件**：磕了边的陶瓷杯、折起来的渡轮票、黄铜挂钩、起雾的挡风玻璃。
+2. **真实时间与天气**：早上 6:40 暖气片的嘶嘶声、公交刹车后的潮湿黄昏、窗台上的盐霜。
+3. **细微动作**：水壶只留一半水、钥匙拧两圈、把车窗摇下一指宽。
+4. **未说出口的反差**：用克制的细节与沉默呈现距离感，而不是直白喊出“我的心碎了”。
 
-## 3. Bilingual Lyrics & Word-Level `.lrc` Discipline
+## 3. 中英双语作词与逐字 `.lrc` 纪律
 
-- Match syllable density and musical stress across languages rather than doing stiff literal translations.
-- Favor open vowels on sustained chorus notes (`a`, `o`, `ai`, `ou`) to reduce neural vocoder strain and harsh sibilance (`s`, `sh`, `x`, `c`, `z`).
-- Use standard enhanced LRC formatting:
-  - Line tags: `[mm:ss.xx]lyric line` (or `[mm:ss.xxx]`)
-  - Optional word-level tags: `[00:12.40]<00:12.40>Cold <00:12.95>steam <00:13.45>on <00:13.80>glass`
-  - Header metadata tags: `[ti:...]`, `[ar:...]`, `[al:...]`, `[by:...]`
-  - Strict rules: timestamps must never jump backward, and lyric lines must be non-empty.
+- 对齐两种语言的音节密度与乐句重音，拒绝生硬直译。
+- 副歌长音优先落在开口元音（如 `a`、`o`、`ai`、`ou`），减轻神经声码器压力并降低刺耳齿音（`s`、`sh`、`x`、`c`、`z`）。
+- 使用标准增强型 LRC 格式：
+  - 行级标签：`[mm:ss.xx]歌词内容`（或 `[mm:ss.xxx]`）
+  - 可选逐字标签：`[00:12.40]<00:12.40>Cold <00:12.95>steam <00:13.45>on <00:13.80>glass`
+  - 元数据头标签：`[ti:...]`、`[ar:...]`、`[al:...]`、`[by:...]`
+  - 硬性规则：时间戳绝不倒退，歌词正文不得为空，末句时间戳不得超出音频总时长 `+ 1.0s`。
 
-## 4. Natural Arrangement Architecture
+## 4. 自然编曲结构
 
-Short, abrupt prompts produce rushed intros, flat verses, and sudden cutoffs. Use structured section tags with deliberate dynamic pacing:
+短促生硬的提示词容易导致前奏仓促、主歌平淡、结尾突兀截断。请使用带明确动态呼吸的段落标签：
 
-1. **`[intro-medium]`**: Establish tempo, room tone, and primary chord voicing (8–16 bars or ~15–28 s). Leave space for the vocal entrance.
-2. **6-Line Two-Stage Progressing `[verse]`**:
-   - Lines 1–4: **Intimate stage** — close mic, sparse harmony, grounded detail.
-   - Lines 5–6: **Lift / breathing stage** — add rhythmic motion (subtle pulse, bass entry, counter-melody, or rising chord tension) leading cleanly into the pre-chorus or chorus.
-3. **`[chorus]`**: Clear dynamic bloom, wider voicing, memorable hook with breathing gaps between phrases.
-4. **`[inst-medium]` or `[bridge]` breakdown**: Strip drums or change harmonic color/register so the final chorus feels earned rather than copy-pasted.
-5. **`[outro-medium]`**: Natural resolution — pull back to the opening motif, let piano/guitar/reverb tails decay cleanly instead of truncating at a bar edge.
+1. **`[intro-medium]`**：建立速度、房间空气感与核心和声配置（约 8–16 小节或 15–28 秒），给人声留出进入空间。
+2. **6 行两段式递进 `[verse]`**：
+   - 第 1–4 行：**私密叙事段**——近麦质感、稀疏和声、扎实细节。
+   - 第 5–6 行：**抬升/换气段**——加入轻微律动推进（如脉冲、贝斯进入、对位旋律或上行和声张力），自然衔接到预副歌或副歌。
+3. **`[chorus]`**：动态明显舒展、声场打开、钩子鲜明，乐句间保留呼吸空隙。
+4. **`[inst-medium]` 或 `[bridge]` 间奏/桥段**：抽离鼓组或切换和声色彩/音区，让最后一次副歌更有层次感，而不是简单复制粘贴。
+5. **`[outro-medium]`**：自然收束——回到开篇动机，让钢琴、吉他或混响尾音自然衰减，避免在小节边缘硬切。
 
-## 5. Warm, Codec-Safe Instrumentation Guide
+## 5. 温暖且抗编解码伪影的配器指南
 
-| Preferred (Well-Modeled & Warm) | Avoid (Harsh / Neural-Artifact-Prone) |
+| 优先选用（建模成熟且温暖） | 尽量规避（刺耳 / 易出神经伪影） |
 | --- | --- |
-| Felt piano / warm grand piano | Piercing solo violin/viola in high-BPM dense mixes |
-| Steel/nylon acoustic guitar, clean neck-pickup guitar | Brittle razor-bright FM/supersaw leads competing with vocals |
-| Warm solo cello (mid/low register), legato string ensemble | Harsh staccato digital strings prone to metallic fizz |
-| Rhodes electric piano, Wurlitzer, muted analog polysynth | Excessive airy high-frequency hi-hat/crash wash (>6 kHz splash) |
-| Gentle woodwinds (flute, clarinet low register), plucked harp/kalimba | Over-compressed wall-of-sound sub + mid mud (<300 Hz clash) |
+| 毛毡钢琴 / 温暖三角钢琴 | 高 BPM 密集混音中的尖锐独奏小提琴/中提琴 |
+| 钢弦/尼龙弦木吉他、琴颈拾音器清音电吉他 | 与人声抢频段的脆亮 FM / supersaw 主音 |
+| 温暖大提琴（中低音区）、连奏弦乐组 | 易发金属嘶声的刺耳断奏数字弦乐 |
+| Rhodes 电钢琴、Wurlitzer、偏暗模拟多复音合成器 | 过亮泛滥的高频踩镲/吊镲冲刷（>6 kHz 碎响） |
+| 柔和木管（长笛、低音区单簧管）、竖琴/卡林巴拨弦 | 过度压缩导致 300 Hz 以下糊成一团的音墙 |

@@ -1,41 +1,44 @@
 ---
 name: music-compose
-description: Taste-profile clustering, album-level diversity planning, anti-cliche bilingual songwriting, natural arrangement transitions, and word-level .lrc drafting.
+description: 真实歌单核对与口味确认（Step 0）、口味画像聚类、专辑多样性规划、去模板化双语作词、自然编曲过渡及逐字 .lrc 时间轴初稿。
 ---
 
 # music-compose
 
-Use this skill to turn raw taste notes or album concepts into diverse, emotionally grounded song specs ready for Phase 0 open-model testing and multi-track production.
+使用本技能将原始听歌口味或专辑概念转化为差异鲜明、情绪扎实、可直接投入 Phase 0 开源模型盲测与多轨制作的歌曲规格。
 
-## Reference
+## 参考文档
 
-- [`references/taste-and-songwriting.md`](references/taste-and-songwriting.md) — Taste clustering framework, cliché blacklist, bilingual cadence rules, two-stage 6-line verse structure, and warm instrumentation palette.
-- Lead agent: [`../../agents/music-composer.md`](../../agents/music-composer.md)
-- Next stage: [`../music-produce/SKILL.md`](../music-produce/SKILL.md)
+- [`references/taste-and-songwriting.md`](references/taste-and-songwriting.md) — Step 0 真实歌单核对与口味确认闸门、口味聚类框架、AI 套话黑名单、双语节奏规则、6 行两段式主歌结构与温暖配器表。
+- 主控 Agent：[`../../agents/music-composer.md`](../../agents/music-composer.md)
+- 下一阶段：[`../music-produce/SKILL.md`](../music-produce/SKILL.md)
 
-## Workflow
+## 工作流
 
-1. **Cluster taste profile first**  
-   Extract distinct sonic pillars from user listening notes (do **not** hardcode private playlist URLs or account IDs into repo files). Group multi-track albums into 3+ contrasting clusters across mood, genre, BPM band, key/mode, vocal register/F0, and instrumentation palette.
-2. **Build the Album Diversity Matrix**  
-   Confirm no two consecutive tracks share the same BPM band (±8 BPM), key center, dominant drum groove, and lead instrument. Assign each track a distinct physical scene and emotional verb.
-3. **Write grounded, cliché-free lyrics**  
-   Audit drafts against the cliché blacklist in `references/taste-and-songwriting.md`. Replace abstract cosmic/cyber filler with sensory objects, light, weather, rooms, and unspoken tension. Keep bilingual lines balanced in syllable count and breath phrasing.
-4. **Apply natural arrangement architecture**  
-   Structure every song with:
+1. **Step 0「真实歌单核对与口味确认闸门」（硬性前置）**  
+   在读取用户歌单、收藏列表或参考曲目后，**必须先停下来**，向用户回显真实解析到的曲目样本（歌名、艺人、风格/情绪特征及总数）和提炼出的口味画像摘要，取得用户显式确认（“没读错歌单、口味对味”）后，才允许进入专辑规划或写词阶段。严禁未核对就脑补曲目或凭猜测开工。
+2. **先聚类口味画像**  
+   从已确认的听歌参考中提炼相互区分的声音支柱（**切勿**将私密歌单链接或账号 ID 硬编码进仓库文件）。规划多曲目专辑时，拆分为 3 个以上在情绪、曲风、BPM 区间、调式/音阶、人声声部/F0 与配器面板上拉开差距的聚类。
+3. **构建专辑多样性矩阵**  
+   确保任意相邻两首歌不同时共享同一 BPM 区间（±8 BPM）、主音调式、主导鼓组律动和主奏乐器；为每首曲目分配独立的物理场景与克制的情绪动词。
+4. **撰写去模板化的扎实歌词**  
+   对照 `references/taste-and-songwriting.md` 的 AI 套话黑名单逐句自审。用具体的物品、光线、天气、室内空间与未说出口的张力替代空洞的宇宙/赛博填充词；保持中英双语的音节密度与换气口均衡。
+5. **套用自然编曲结构**  
+   每首曲目统一包含：
    - `[intro-medium]`
-   - 6-line two-stage progressing `[verse]` (4 lines intimate + 2 lines lift/breath)
-   - `[chorus]` with memorable melodic hook and open vowel phrasing
-   - Varied `[inst-medium]` or `[bridge]` breakdown
-   - `[outro-medium]` natural decay/callback
-5. **Select warm, codec-safe instrumentation**  
-   Default to felt/grand piano, acoustic/clean guitar, warm cello, legato strings, Rhodes, analog polysynth, and gentle acoustic winds/plucks. Flag harsh high-BPM solo bowed strings or brittle bright synths to be excluded in production.
-6. **Draft monotonic `.lrc` timing**  
-   Create an `.lrc` file with metadata headers (`[ti:...]`, `[ar:...]`, `[al:...]`), strictly non-empty lyric lines, and monotonically ordered `[mm:ss.xx]` timestamps (plus optional word-level `<mm:ss.xx>` cues). Validate immediately via `../music-master/scripts/audio_qc.py --lrc <path>`.
+   - 6 行两段式递进 `[verse]`（前 4 行私密叙事 + 后 2 行抬升与换气）
+   - `[chorus]`（有记忆点的旋律钩子与开口元音长音）
+   - 富有变化的 `[inst-medium]` 或 `[bridge]` 间奏/桥段
+   - 自然衰减或动机呼应的 `[outro-medium]`
+6. **选用温暖、抗编解码伪影的配器**  
+   默认优先毛毡/三角钢琴、木吉他/清音电吉他、温暖大提琴、连奏弦乐、Rhodes 电钢琴、模拟多复音合成器与柔和木管/拨弦；明确标记需在制作阶段剔除的高 BPM 尖锐独奏拉弦乐或过亮电子主音。
+7. **起草单调递增的 `.lrc` 时间轴**  
+   创建带元数据头（`[ti:...]`、`[ar:...]`、`[al:...]`）、全非空歌词行且时间戳严格单调递增的 `.lrc` 文件（`[mm:ss.xx]` 及可选逐字 `<mm:ss.xx>` 标记）。立即运行 `../music-master/scripts/audio_qc.py --lrc <path>` 校验。
 
-## Exit Criteria
+## 退出标准
 
-- Album Diversity Matrix has zero near-duplicate clusters.
-- Zero banned AI cliché filler words unless explicitly quoted or subverted by user request.
-- All arrangement tags follow natural progression (`[intro-medium]`, 6-line `[verse]`, `[inst-medium]`/`[bridge]`, `[outro-medium]`).
-- `.lrc` draft passes `audio_qc.py --lrc` with exit code `0`.
+- 已完成 Step 0「真实歌单核对与口味确认闸门」，获得用户对真实曲目样本与口味画像的显式确认。
+- 专辑多样性矩阵无近重复聚类。
+- 除用户明确要求反讽或引用外，零命中 AI 套话黑名单。
+- 编曲标签完整符合自然递进结构（`[intro-medium]`、6 行 `[verse]`、`[inst-medium]`/`[bridge]`、`[outro-medium]`）。
+- `.lrc` 初稿通过 `audio_qc.py --lrc` 校验（退出码 `0`）。

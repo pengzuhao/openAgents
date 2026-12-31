@@ -3,12 +3,12 @@
   "name": "open-music",
   "displayName": "Open Music",
   "version": "0.1.0",
-  "description": "Open-source AI music production suite covering taste-clustered songwriting, Phase 0 open-model shootouts, declarative multi-track stems, and 24-bit lossless FLAC mastering QC.",
+  "description": "开源优先的 AI 音乐制作套件，涵盖歌单口味核对与聚类作词、Phase 0 开源模型同题盲测与止损阀、声明式多轨分轨工程及 24-bit 96k/192k 无损 FLAC 母带质检。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "/music-compose Cluster my taste profile into a cohesive album plan and write grounded, non-cliche bilingual lyrics with word-level .lrc timing",
-    "/music-produce Run a Phase 0 open-model shootout on the same reference lyrics, then produce stems and declarative multi-track JSON configs",
-    "/music-master Audit stems, .lrc sync, and audio headers with audio_qc.py, then apply the 24-bit 96k/192k FLAC mastering chain"
+    "/music-compose 先回显解析我的真实歌单样本并确认口味，再聚类规划专辑多样性矩阵与去模板化的中英双语歌词及逐字 .lrc",
+    "/music-produce 用同一份参考歌词跑 Phase 0 开源模型盲测，触发源模型天花板时及时止损，输出分轨与声明式多轨 JSON 工程",
+    "/music-master 用 audio_qc.py 审计分轨、.lrc 同步与音频头/静音/时长一致性，并按 24-bit 96k/192k 无损 FLAC 母带链处理"
   ],
   "author": {
     "name": "openAgents"

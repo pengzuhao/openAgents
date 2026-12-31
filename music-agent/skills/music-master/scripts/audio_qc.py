@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zero-dependency QC CLI for .lrc lyric sync and WAV/FLAC audio headers.
 
-Uses Python 3 standard library only, with optional ffprobe enrichment when
+Uses Python 3 standard library only, with optional ffprobe/ffmpeg enrichment when
 installed on PATH. Outputs a JSON report to stdout and exits:
   - 0: pass (no blocking errors; warnings may still be present)
   - 2: issues found (blocking errors or invalid CLI invocation)
@@ -25,6 +25,10 @@ META_TAG_RE = re.compile(r"^\[([a-zA-Z][a-zA-Z0-9_-]*):(.*)\]$")
 LINE_TS_PREFIX_RE = re.compile(r"^(?:\[(\d+):(\d{2}(?:\.\d{1,3})?)\])+")
 SINGLE_TS_RE = re.compile(r"\[(\d+):(\d{2}(?:\.\d{1,3})?)\]")
 WORD_TS_RE = re.compile(r"<(\d+):(\d{2}(?:\.\d{1,3})?)>")
+VOLUMEDETECT_RE = re.compile(
+    r"\b(max_volume|mean_volume):\s*(-inf|inf|[+-]?\d+(?:\.\d+)?)\s*dB",
+    re.IGNORECASE,
+)
 
 
 def parse_timestamp(minutes_str: str, seconds_str: str) -> tuple[float | None, str | None]:
@@ -520,6 +524,51 @@ def parse_flac(audio_path: Path, file_size: int) -> tuple[dict[str, Any], list[s
     return info, errors, warnings
 
 
+def run_ffmpeg_volumedetect(audio_path: Path) -> dict[str, Any] | None:
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        return None
+    cmd = [
+        ffmpeg_bin,
+        "-hide_banner",
+        "-nostats",
+        "-i",
+        str(audio_path),
+        "-af",
+        "volumedetect",
+        "-f",
+        "null",
+        "-",
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"error": str(exc)}
+    if proc.returncode != 0:
+        return {"error": proc.stderr.strip() or f"ffmpeg exited {proc.returncode}"}
+
+    parsed: dict[str, float | None] = {}
+    output = f"{proc.stderr}\n{proc.stdout}"
+    for key, raw_val in VOLUMEDETECT_RE.findall(output):
+        key_lower = key.lower()
+        val_lower = raw_val.lower()
+        if val_lower == "-inf":
+            parsed[key_lower] = None
+        elif val_lower == "inf":
+            parsed[key_lower] = float("inf")
+        else:
+            parsed[key_lower] = round(float(raw_val), 2)
+
+    if "max_volume" not in parsed and "mean_volume" not in parsed:
+        return {"error": "ffmpeg volumedetect output did not include max_volume/mean_volume"}
+
+    return {
+        "decoder": "ffmpeg_volumedetect",
+        "max_volume_dbfs": parsed.get("max_volume"),
+        "mean_volume_dbfs": parsed.get("mean_volume"),
+    }
+
+
 def run_ffprobe(audio_path: Path) -> dict[str, Any] | None:
     ffprobe_bin = shutil.which("ffprobe")
     if not ffprobe_bin:
@@ -596,6 +645,30 @@ def validate_audio(
         result["header"] = info
         errors.extend(parse_errors)
         warnings.extend(parse_warnings)
+        if not parse_errors:
+            vd = run_ffmpeg_volumedetect(audio_path)
+            if vd is None:
+                warnings.append(
+                    "ffmpeg not installed; FLAC silence/clipping check requires external decoder"
+                )
+            elif "error" in vd:
+                info["silence_check"] = {
+                    "decoder": "ffmpeg_volumedetect",
+                    "error": vd["error"],
+                }
+                errors.append(f"ffmpeg volumedetect failed: {vd['error']}")
+            else:
+                info["silence_check"] = vd
+                max_vol = vd.get("max_volume_dbfs")
+                if max_vol is None or max_vol <= silence_db:
+                    errors.append(
+                        f"FLAC audio is silent or near-silent (max_volume_dbfs={max_vol}, "
+                        f"threshold={silence_db} dBFS)"
+                    )
+                elif max_vol >= clip_db:
+                    warnings.append(
+                        f"FLAC peak {max_vol} dBFS approaches/exceeds ceiling {clip_db} dBFS"
+                    )
     else:
         errors.append(
             f"Unsupported or corrupt audio header magic: {magic[:12].hex()} "
@@ -655,13 +728,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--silence-db",
         type=float,
         default=-60.0,
-        help="Peak dBFS threshold below which WAV audio fails as silent (default: -60.0).",
+        help="Peak dBFS threshold below which WAV/FLAC audio fails as silent (default: -60.0).",
     )
     parser.add_argument(
         "--clip-db",
         type=float,
         default=-0.05,
-        help="Peak dBFS threshold above which WAV audio warns of clipping (default: -0.05).",
+        help="Peak dBFS threshold above which WAV/FLAC audio warns of clipping (default: -0.05).",
     )
     return parser
 
@@ -704,6 +777,22 @@ def main(argv: list[str] | None = None) -> int:
         checks["audio"] = aud_res
         errors.extend(aud_err)
         warnings.extend(aud_warn)
+
+    if args.lrc is not None and args.audio is not None:
+        lrc_last = checks.get("lrc", {}).get("last_timestamp_sec")
+        aud_hdr = checks.get("audio", {}).get("header")
+        aud_dur = aud_hdr.get("duration_sec") if isinstance(aud_hdr, dict) else None
+        if (
+            isinstance(lrc_last, (int, float))
+            and not isinstance(lrc_last, bool)
+            and isinstance(aud_dur, (int, float))
+            and not isinstance(aud_dur, bool)
+            and lrc_last > aud_dur + 1.0
+        ):
+            errors.append(
+                f"LRC last timestamp exceeds audio duration "
+                f"({lrc_last:.3f}s > {aud_dur:.3f}s + 1.0s)"
+            )
 
     ok = len(errors) == 0
     exit_code = 0 if ok else 2
