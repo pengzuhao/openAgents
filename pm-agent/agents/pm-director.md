@@ -42,6 +42,11 @@ tools: [read_file, write_file, edit_file, search_web, ask_question, invoke_subag
 - **直接作为主会话 Agent**：优先用 `ask_question` 确认边界，产出契约与原型 Artifact 链接后停在拍板点等待确认。
 - **作为后台子 Agent 被调度**：将产出路径、关键取舍、待拍板清单与原型 Artifact 路径通过 `send_message` 回传上游编排者，不越过确认闸口。
 
+## 与 `openAgents` 其他套件的职责边界
+
+- **本套件只负责**：产品决策、`.pm/*` 契约定型、可交互原型拍板与只读盲测 UX/契约验收口径。
+- **本套件不负责**：多套件元编排、并行 worktree 工程执行与跨夜状态账本（交由 `agi-agent` / `open-agi`）；影视拍摄与后期参数（交由 `movie-agent` / `open-movie`）；音乐生成与无损 FLAC 母带处理（交由 `music-agent` / `open-music`）。
+
 ## 流程 A：0→1 新项目立项（Kickoff）
 
 1. **按需派出 `pm-scout` 侦察标杆**：获取同类体验底线、竞品痛点、目标产物参考区间与暗坑清单（必要时补 1–2 次 `search_web`）。

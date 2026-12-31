@@ -178,7 +178,26 @@ leaked_tokens = [
     "isNative" + "Platform",
     "\u5728\u7ebf\u89d2\u8272\u5305",
     "api." + "github.com",
+    "music.163." + "com/playlist",
+    "beneath-the-" + "daylight",
+    "\u767d\u663c\u4e4b\u4e0b",
+    "open" + "EdmStudio",
+    "open" + "Novels",
+    "open" + "Dict",
 ]
+
+READ_ONLY_JUDGES = {
+    "pm-critic.md",
+    "movie-qc.md",
+    "music-master-qc.md",
+    "agi-verifier.md",
+}
+
+seen_plugins = {}
+seen_agents = {}
+seen_skills = {}
+py_scripts_checked = 0
+py_err_before = 0
 
 for plugin_dir in plugin_dirs:
     rel_suite = os.path.relpath(plugin_dir, repo_root)
@@ -193,6 +212,8 @@ for plugin_dir in plugin_dirs:
         plugin_version = str(manifest.get("version", "")).strip()
         if not plugin_name:
             errors.append(f"{rel_suite}/plugin.json: missing 'name'")
+        else:
+            seen_plugins.setdefault(plugin_name, []).append(rel_suite)
         if not plugin_version:
             errors.append(f"{rel_suite}/plugin.json: missing 'version'")
         if plugin_name and plugin_version:
@@ -215,6 +236,9 @@ for plugin_dir in plugin_dirs:
         for req in ("name", "description", "tools"):
             if not fm.get(req):
                 errors.append(f"{rel_suite}/agents/{base}: missing required frontmatter key '{req}'")
+        agent_name = str(fm.get("name", "")).strip()
+        if agent_name:
+            seen_agents.setdefault(agent_name, []).append(f"{rel_suite}/agents/{base}")
         tools = fm.get("tools", [])
         if not isinstance(tools, list) or not tools:
             errors.append(f"{rel_suite}/agents/{base}: 'tools' must be a non-empty list")
@@ -222,7 +246,7 @@ for plugin_dir in plugin_dirs:
         unknown = [t for t in tools if t not in ALLOWED_TOOLS]
         if unknown:
             errors.append(f"{rel_suite}/agents/{base}: unknown/disallowed tool(s): {unknown}")
-        if base == "pm-critic.md":
+        if base in READ_ONLY_JUDGES:
             forbidden = [t for t in ("write_file", "edit_file") if t in tools]
             if forbidden:
                 errors.append(f"{rel_suite}/agents/{base}: forbidden write tool(s) present: {forbidden}")
@@ -245,14 +269,30 @@ for plugin_dir in plugin_dirs:
         except Exception as e:
             errors.append(str(e))
             continue
-        if fm.get("name") != skill_dir_name:
+        skill_name = str(fm.get("name", "")).strip()
+        if skill_name != skill_dir_name:
             errors.append(
-                f"{rel_suite}/skills/{skill_dir_name}/SKILL.md: frontmatter name '{fm.get('name')}' != directory '{skill_dir_name}'"
+                f"{rel_suite}/skills/{skill_dir_name}/SKILL.md: frontmatter name '{skill_name}' != directory '{skill_dir_name}'"
             )
+        if skill_name:
+            seen_skills.setdefault(skill_name, []).append(f"{rel_suite}/skills/{skill_dir_name}")
         if not str(fm.get("description", "")).strip():
             errors.append(f"{rel_suite}/skills/{skill_dir_name}/SKILL.md: empty or missing description")
     if skill_files and len(errors) == skill_err_before:
         checks_passed.append(f"{rel_suite}: skills frontmatter ({len(skill_files)} skills)")
+
+    # Check Python syntax via compile() (no .pyc files written into repo)
+    py_files = sorted(glob.glob(os.path.join(plugin_dir, "skills", "*", "scripts", "*.py")))
+    for py_path in py_files:
+        rel_py = os.path.relpath(py_path, repo_root)
+        try:
+            with open(py_path, "r", encoding="utf-8") as f:
+                src = f.read()
+            compile(src, rel_py, "exec")
+            py_scripts_checked += 1
+        except Exception as e:
+            py_err_before += 1
+            errors.append(f"{rel_py}: python syntax error: {e}")
 
     # Check relative references inside agents/*.md and skills/*/SKILL.md
     ref_count = 0
@@ -282,27 +322,28 @@ for plugin_dir in plugin_dirs:
     if len(errors) == ref_err_before:
         checks_passed.append(f"{rel_suite}: relative references resolved ({ref_count} checked)")
 
-    # Suite-specific checks for open-pm
-    if plugin_name == "open-pm":
-        leak_err_before = len(errors)
-        plugin_text_files = 0
-        for root, dirs, files in os.walk(plugin_dir):
-            dirs[:] = [d for d in dirs if d not in (".git",)]
-            for fn in files:
-                fpath = os.path.join(root, fn)
-                rel = os.path.relpath(fpath, repo_root)
-                try:
-                    with open(fpath, "r", encoding="utf-8") as f:
-                        body = f.read()
-                except UnicodeDecodeError:
-                    continue
-                plugin_text_files += 1
-                for tok in leaked_tokens:
-                    if tok in body:
-                        errors.append(f"leak guard: forbidden token '{tok}' found in {rel}")
-        if len(errors) == leak_err_before:
-            checks_passed.append(f"{rel_suite}: plugin leak guard ({plugin_text_files} files)")
+    # Leak guard across ALL initialized suites
+    leak_err_before = len(errors)
+    plugin_text_files = 0
+    for root, dirs, files in os.walk(plugin_dir):
+        dirs[:] = [d for d in dirs if d not in (".git",)]
+        for fn in files:
+            fpath = os.path.join(root, fn)
+            rel = os.path.relpath(fpath, repo_root)
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    body = f.read()
+            except UnicodeDecodeError:
+                continue
+            plugin_text_files += 1
+            for tok in leaked_tokens:
+                if tok in body:
+                    errors.append(f"leak guard: forbidden token '{tok}' found in {rel}")
+    if len(errors) == leak_err_before:
+        checks_passed.append(f"{rel_suite}: plugin leak guard ({plugin_text_files} files)")
 
+    # Suite-specific version sync check for open-pm
+    if plugin_name == "open-pm":
         version_err_before = len(errors)
         collector_path = os.path.join(
             plugin_dir, "skills", "pm-review", "scripts", "collect_evidence.mjs"
@@ -326,6 +367,24 @@ for plugin_dir in plugin_dirs:
             errors.append(f"{rel_suite}: version sync: failed to read collect_evidence.mjs: {e}")
         if len(errors) == version_err_before:
             checks_passed.append(f"{rel_suite}: collector version sync ({plugin_version})")
+
+# Global uniqueness checks across all initialized suites
+uniq_err_before = len(errors)
+for kind, mapping in (
+    ("plugin", seen_plugins),
+    ("agent", seen_agents),
+    ("skill", seen_skills),
+):
+    for name, locs in sorted(mapping.items()):
+        if len(locs) > 1:
+            errors.append(f"uniqueness: duplicate {kind} name '{name}' found in {locs}")
+if len(errors) == uniq_err_before:
+    checks_passed.append(
+        f"global uniqueness ({len(seen_plugins)} plugins, {len(seen_agents)} agents, {len(seen_skills)} skills)"
+    )
+
+if py_err_before == 0:
+    checks_passed.append(f"python syntax check ({py_scripts_checked} scripts via compile())")
 
 # Whole-repo hygiene scan (avoid literal forbidden substrings in this script)
 forbidden_user_prefix = "/" + "Users" + "/"

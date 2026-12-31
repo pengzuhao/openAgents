@@ -65,3 +65,11 @@
 - `.pm/SPEC.md`：目标用户、第一分钟动线、实证默认决策、**明确不做清单**。
 - `.pm/NON_NEGOTIABLES.md`：不可回归的历史产品承诺账本，每次重构与验收必查。
 - `.pm/REFACTOR_PLAN.md`：半成品“产品手术单”，明确列出彻底删除项、锁定保留项与重构方案。
+
+## 与 `openAgents` 其他套件的职责边界
+
+`pm-agent`（`open-pm`）**只负责**产品决策、`.pm/*` 动态契约与只读盲测 UX/契约验收：
+
+- **不负责**多套件元编排、并行 worktree 工程执行或跨夜状态账本（由 `agi-agent` / `open-agi` 负责）。
+- **不负责**影视分镜拍摄、GPU 管线与后期音频参数（由 `movie-agent` / `open-movie` 负责）。
+- **不负责**音乐生成、开源模型盲听选型与无损 FLAC 母带处理（由 `music-agent` / `open-music` 负责）。
