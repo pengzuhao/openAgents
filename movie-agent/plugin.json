@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "open-movie",
+  "displayName": "Open Movie",
+  "version": "0.1.0",
+  "description": "End-to-end AI filmmaking agent suite for full-length narrative adaptation, decoupled GPU shooting pipelines, resilient unattended recovery, audio-video mastering, and dual-track QC.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/movie-script 把这段完整小说章节拆成连贯分集剧本，锁死角色音色与每镜台词长度",
+    "/movie-shoot 按解耦流水线和尾队列策略调度云端 GPU 拍完本集镜头并落盘验收",
+    "/movie-post 执行响度母带、声画对齐、双语字幕与双轨 QC 验片"
+  ],
+  "author": {
+    "name": "openAgents"
+  },
+  "license": "MIT",
+  "keywords": [
+    "ai-film",
+    "video-pipeline",
+    "storyboarding",
+    "gpu-orchestration",
+    "post-production",
+    "qc-gate"
+  ]
+}

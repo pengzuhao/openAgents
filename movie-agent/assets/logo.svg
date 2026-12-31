@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-label="Open Movie">
+  <!-- Minimal film frame outline (transparent background, dual-theme contrast) -->
+  <rect x="8" y="13" width="48" height="38" rx="6" stroke="#64748B" stroke-width="3"/>
+  <!-- Sprocket perforations (left & right) -->
+  <line x1="16" y1="13" x2="16" y2="51" stroke="#64748B" stroke-width="2" stroke-opacity="0.7"/>
+  <line x1="48" y1="13" x2="48" y2="51" stroke="#64748B" stroke-width="2" stroke-opacity="0.7"/>
+  <rect x="10.5" y="19" width="3" height="4" rx="1" fill="#64748B" fill-opacity="0.85"/>
+  <rect x="10.5" y="30" width="3" height="4" rx="1" fill="#64748B" fill-opacity="0.85"/>
+  <rect x="10.5" y="41" width="3" height="4" rx="1" fill="#64748B" fill-opacity="0.85"/>
+  <rect x="50.5" y="19" width="3" height="4" rx="1" fill="#64748B" fill-opacity="0.85"/>
+  <rect x="50.5" y="30" width="3" height="4" rx="1" fill="#64748B" fill-opacity="0.85"/>
+  <rect x="50.5" y="41" width="3" height="4" rx="1" fill="#64748B" fill-opacity="0.85"/>
+  <!-- Outer cinema lens ring -->
+  <circle cx="32" cy="32" r="11" stroke="#0D9488" stroke-width="3"/>
+  <!-- Shutter / iris highlight arc -->
+  <path d="M 32 21 A 11 11 0 0 1 42.3 28.2" stroke="#059669" stroke-width="3" stroke-linecap="round"/>
+  <!-- Optical center play triangle -->
+  <path d="M 29.5 27.8 L 36.8 32 L 29.5 36.2 Z" fill="#0D9488"/>
+  <!-- Subtle REC tally dot -->
+  <circle cx="43.5" cy="19.5" r="2.2" fill="#D97706"/>
+</svg>
