@@ -1,0 +1,26 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "open-agi",
+  "displayName": "Open AGI",
+  "version": "0.1.0",
+  "description": "Meta-orchestrator suite for cross-suite routing, Phase 0 preflight authorization, isolated parallel execution, objective verification, bounded convergence, and clean open-source shipping.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/agi-run Plan and execute an autonomous end-to-end build with Phase 0 preflight and parallel isolated builders",
+    "/agi-resume Resume an interrupted run from .agi/STATE.json and check the 2-round circuit breaker",
+    "/agi-ship Audit open-source hygiene, verify one-command checks, and package this repository locally"
+  ],
+  "author": {
+    "name": "openAgents"
+  },
+  "license": "MIT",
+  "keywords": [
+    "orchestrator",
+    "meta-agent",
+    "parallel-execution",
+    "preflight",
+    "circuit-breaker",
+    "verification",
+    "open-source"
+  ]
+}
