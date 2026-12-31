@@ -1,54 +1,54 @@
 ---
 name: agi-ship
-description: Final open-source shipping hygiene gate. Audits privacy and secrets, ensures a working one-command verify.sh, verifies documentation and plugin/package manifests, and builds local release artifacts without force-pushing or auto-publishing.
+description: 最终开源发布卫生门禁。审计隐私与密钥、确保一键 verify.sh 可用、校验文档与插件/包清单，并在不强制推送或自动发布的前提下完成本地打包。
 ---
 
-# `/agi-ship` — Open-Source Hygiene & Local Packaging Gate
+# `/agi-ship` — 开源卫生与本地打包门禁
 
-Use `/agi-ship` once implementation and verification pass (`PHASE_5_SHIP`) or when preparing an existing repository for clean open-source release.
+当实现与验证全部通过（`PHASE_5_SHIP`）或准备将存量仓库打磨为干净开源版本时，使用 `/agi-ship`。
 
-## Hard Safety Rules
+## 硬性安全规则
 
-- **Never** run `git push --force`, delete remote branches, publish to package registries, or create public releases without explicit user approval.
-- Do **not** hide failing checks behind `|| true`, skipped tests, or stub scripts.
-- Keep temporary packaging or smoke-test outputs inside a temp directory and remove them afterwards.
+- 未经用户明确批准，**严禁**执行 `git push --force`、删除远端分支、发布到包仓库或创建公开 Release。
+- **严禁**用 `|| true`、跳过测试或桩脚本掩盖失败检查。
+- 临时打包或冒烟测试输出统一放入临时目录并在结束后清理。
 
-## Checklist
+## 检查清单
 
-### 1. Precondition Check
-If `.agi/STATE.json` exists, verify that no blocking findings remain and the circuit breaker is clear:
+### 1. 前置状态检查
+若存在 `.agi/STATE.json`，先确认无阻塞发现项且熔断器未触发：
 ```bash
 python3 ../agi-run/scripts/state_ledger.py check-breaker
 ```
-Do not ship if exit code is `2` or any `P0`/`P1` finding is still `OPEN`/`ACCEPT`.
+若退出码为 `2`，或仍有 `P0`/`P1` 发现项处于 `OPEN`/`ACCEPT`，禁止进入打包交付。
 
-### 2. Privacy, Secrets & Hygiene Scan
-Verify the repository contains:
-- No hardcoded personal filesystem paths, private repository names, or internal hostnames.
-- No committed credentials, `.env` files, tokens, or private keys.
-- No leftover scratch files, build caches, or unintended binary blobs.
-- Clear `.gitignore` and `LICENSE` (matching manifest license metadata).
+### 2. 隐私、密钥与卫生扫描
+确认仓库中：
+- 无硬编码个人文件系统路径、私有仓库名或内部主机名。
+- 无已提交凭证、`.env` 文件、Token 或私钥。
+- 无残留草稿文件、构建缓存或非预期二进制大文件。
+- 具备清晰的 `.gitignore` 与 `LICENSE`（并与清单元数据中的许可证一致）。
 
-### 3. One-Command Verification (`verify.sh`)
-Confirm (or create via `agi-builder` + verify via `agi-verifier`) a reproducible repository-root `verify.sh` that runs:
-- Build / syntax / schema validation
-- Unit / component tests
-- Minimum smoke verification (1 happy + 1 negative path when applicable)
-Execute it cleanly and confirm exit code `0`.
+### 3. 一键验证脚本（`verify.sh`）
+确认（或交由 `agi-builder` 编写并由 `agi-verifier` 独立验证）仓库根目录存在可复现的 `verify.sh`，覆盖：
+- 构建 / 语法 / Schema 校验
+- 单元 / 组件测试
+- 最小冒烟验证（适用时覆盖 1 条正向 + 1 条负向路径）
+干净执行并确认退出码为 `0`。
 
-### 4. Documentation & Manifest Readiness
-- `README.md` covers purpose, quickstart, requirements, license, and how to run `verify.sh`.
-- All internal markdown links resolve to real files.
-- Package / plugin manifests have consistent `name`, `version`, `license`, and entry points.
+### 4. 文档与清单就绪
+- `README.md` 涵盖用途、快速开始、依赖要求、许可证以及 `verify.sh` 执行方式。
+- 所有相对 Markdown 链接均指向真实存在的文件。
+- 包/插件清单中的 `name`、`version`、`license` 与入口点保持一致。
 
-### 5. Local Packaging & User Handoff
-- Build the local distributable archive/package (if applicable to the stack) and verify its contents—do not publish remotely.
-- Update the ledger if present:
+### 5. 本地打包与用户交接
+- 构建本地可分发归档/包（若技术栈适用）并核验包内内容——绝不远端发布。
+- 若存在台账则更新阶段：
   ```bash
-  python3 ../agi-run/scripts/state_ledger.py set-phase --phase COMPLETED --note "Local ship checks passed"
+  python3 ../agi-run/scripts/state_ledger.py set-phase --phase COMPLETED --note "本地打包与卫生检查通过"
   ```
-- Present a concise Ship Summary containing:
-  - Commands run and exit codes
-  - Produced local artifact path(s)
-  - Deferred `P2` items (if any)
-  - Optional next commands for the user to review, commit, push, or publish on their own terms.
+- 向用户提交简明 Ship Summary，包含：
+  - 执行过的命令与退出码
+  - 产出的本地产物路径
+  - 已延后的 `P2` 项（如有）
+  - 可选的后续命令，由用户自行审阅、提交、推送或发布。

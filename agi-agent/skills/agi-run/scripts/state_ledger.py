@@ -148,6 +148,18 @@ def cmd_set_phase(args: argparse.Namespace) -> int:
     path = Path(args.state)
     state = load_state(path)
 
+    gated_phases = ("PHASE_2_BUILD", "PHASE_3_VERIFY", "PHASE_4_REVIEW", "PHASE_5_SHIP")
+    if (
+        args.phase in gated_phases
+        and not state.get("preflightApproved", False)
+        and not args.preflight_approved
+    ):
+        print(
+            f"warning: transitioning to {args.phase} while preflightApproved is False "
+            f"(pass --preflight-approved once Phase 0 authorization is granted)",
+            file=sys.stderr,
+        )
+
     state["phase"] = args.phase
     if args.preflight_approved:
         state["preflightApproved"] = True
@@ -216,6 +228,11 @@ def cmd_record_round(args: argparse.Namespace) -> int:
 
     if args.round < 1:
         print("error: --round must be >= 1", file=sys.stderr)
+        return 1
+
+    existing_rounds = [r.get("round") for r in state.get("rounds", [])]
+    if args.round in existing_rounds:
+        print(f"error: round {args.round} already recorded in ledger", file=sys.stderr)
         return 1
 
     verified_ids = list(dict.fromkeys(args.verified or []))
@@ -388,6 +405,72 @@ def cmd_check_breaker(args: argparse.Namespace) -> int:
     return 2 if tripped else 0
 
 
+def cmd_reset_breaker(args: argparse.Namespace) -> int:
+    path = Path(args.state)
+    state = load_state(path)
+
+    reason = (args.reason or "").strip()
+    if not reason:
+        print("error: --reason must be non-empty", file=sys.stderr)
+        return 1
+
+    breaker = state.setdefault(
+        "breaker",
+        {"tripped": False, "trippedFindings": [], "reason": "", "haltedFromPhase": None},
+    )
+    offending = evaluate_breaker(state)
+    if not breaker.get("tripped", False) and not offending:
+        print(
+            "error: circuit breaker is not tripped and no P0/P1 findings have "
+            f"consecutiveFailures >= {BREAKER_THRESHOLD}",
+            file=sys.stderr,
+        )
+        return 1
+
+    now = utc_now()
+    reset_ids: list[str] = []
+    for item in state.get("findings", []):
+        if (
+            item.get("severity") in BLOCKING_SEVERITIES
+            and item.get("status") != "VERIFIED"
+            and int(item.get("consecutiveFailures", 0)) > 0
+        ):
+            item["consecutiveFailures"] = 0
+            item.setdefault("history", []).append(
+                {
+                    "timestamp": now,
+                    "action": "breaker_reset",
+                    "round": state.get("round", 0),
+                    "note": reason,
+                }
+            )
+            reset_ids.append(item["id"])
+
+    target_phase = args.target_phase or breaker.get("haltedFromPhase") or "PHASE_2_BUILD"
+    breaker["tripped"] = False
+    breaker["trippedFindings"] = []
+    breaker["reason"] = ""
+    breaker["haltedFromPhase"] = None
+
+    state["scopeLock"] = True
+    state["phase"] = target_phase
+    state.setdefault("phaseHistory", []).append(
+        {
+            "phase": target_phase,
+            "timestamp": now,
+            "note": f"Breaker reset: {reason}",
+        }
+    )
+
+    save_state(path, state)
+    reset_label = ", ".join(reset_ids) if reset_ids else "none"
+    print(
+        f"breaker reset: phase={state['phase']} scopeLock={state['scopeLock']} "
+        f"resetFindings={reset_label} reason={reason}"
+    )
+    return 0
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     path = Path(args.state)
     state = load_state(path)
@@ -480,6 +563,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Check circuit breaker (exit 0 clear, exit 2 tripped)",
     )
     p_breaker.set_defaults(func=cmd_check_breaker)
+
+    p_reset = sub.add_parser(
+        "reset-breaker",
+        parents=[state_parent],
+        help="Reset a tripped circuit breaker after user approval while keeping Scope Lock",
+    )
+    p_reset.add_argument(
+        "--reason",
+        required=True,
+        help="Approved revised approach or reset rationale",
+    )
+    p_reset.add_argument(
+        "--target-phase",
+        choices=VALID_PHASES,
+        default=None,
+        help="Phase to resume into (default: haltedFromPhase or PHASE_2_BUILD)",
+    )
+    p_reset.set_defaults(func=cmd_reset_breaker)
 
     p_status = sub.add_parser("status", parents=[state_parent], help="Print current ledger status")
     p_status.add_argument("--json", action="store_true", help="Output raw JSON state")

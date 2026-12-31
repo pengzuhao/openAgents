@@ -3,12 +3,12 @@
   "name": "open-agi",
   "displayName": "Open AGI",
   "version": "0.1.0",
-  "description": "Meta-orchestrator suite for cross-suite routing, Phase 0 preflight authorization, isolated parallel execution, objective verification, bounded convergence, and clean open-source shipping.",
+  "description": "面向跨套件路由、Phase 0 预检授权、并行隔离执行、客观验证、有界收敛与本地开源打包的元编排插件。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "/agi-run Plan and execute an autonomous end-to-end build with Phase 0 preflight and parallel isolated builders",
-    "/agi-resume Resume an interrupted run from .agi/STATE.json and check the 2-round circuit breaker",
-    "/agi-ship Audit open-source hygiene, verify one-command checks, and package this repository locally"
+    "/agi-run 规划并执行带 Phase 0 预检授权与并行隔离构建的端到端交付流程",
+    "/agi-resume 从 .agi/STATE.json 恢复中断或熔断任务，并检查 2 轮熔断器状态",
+    "/agi-ship 审计开源卫生合规性、验证一键检查脚本，并在本地完成打包"
   ],
   "author": {
     "name": "openAgents"
