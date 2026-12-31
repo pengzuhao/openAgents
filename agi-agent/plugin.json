@@ -2,13 +2,13 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "open-agi",
   "displayName": "Open AGI",
-  "version": "0.1.0",
-  "description": "面向跨套件路由、Phase 0 预检授权、并行隔离执行、客观验证、有界收敛与本地开源打包的元编排插件。",
+  "version": "0.2.0",
+  "description": "轻量跨夜护栏与元编排插件（仅用于长程无人值守工程）：提供睡前一次授权预检、跨套件委托路由、.agi/STATE.json 断点续跑、客观验证与 2 轮熔断，不干涉日常开发规划。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "/agi-run 规划并执行带 Phase 0 预检授权与并行隔离构建的端到端交付流程",
-    "/agi-resume 从 .agi/STATE.json 恢复中断或熔断任务，并检查 2 轮熔断器状态",
-    "/agi-ship 审计开源卫生合规性、验证一键检查脚本，并在本地完成打包"
+    "/agi-run 仅用于跨夜/长程无人值守任务：先做睡前一次授权预检，再按断点账本与 2 轮熔断推进交付",
+    "/agi-resume 从 .agi/STATE.json 断点续跑或解锁 2 轮熔断",
+    "/agi-ship 发版前做隐私卫生检查、确认 verify.sh 可用并本地打包"
   ],
   "author": {
     "name": "openAgents"

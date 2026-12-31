@@ -9,7 +9,7 @@
 | [`pm-agent/`](pm-agent/README.md) | `open-pm` (v0.7.0) | 通用产品经理 | 立项减法、实证默认决策、`.pm/*` 动态契约、HTML 原型拍板、零上下文盲测 UX/契约验收（六公理 + V1–V8） | 不改业务源码；不做多套件元编排、worktree 执行、跨夜状态账本，也不管影视/音乐生产参数 | Agents: `pm-scout`, `pm-director`, `pm-critic`<br>Skills: `/pm-kickoff`, `/pm-refactor`, `/pm-review` |
 | [`movie-agent/`](movie-agent/README.md) | `open-movie` (v0.1.0) | AI 影视制片厂 | 全本长篇分集改编、分镜/配音多音字与字数守卫、解耦并发 GPU 拍摄与尾队重试、`-14 LUFS` 音画同步后期与双轨 QC | 不做通用产品立项、盲测 UX 契约评审或跨套件元编排 | Agents: `movie-director`, `movie-producer`, `movie-qc`<br>Skills: `/movie-script`, `/movie-shoot`, `/movie-post` |
 | [`music-agent/`](music-agent/README.md) | `open-music` (v0.1.0) | AI 音乐工作站 | 歌单品味聚类与反 AI 套话作词、Phase 0 开源模型盲听选型、声明式多轨编曲、96k/192k 24-bit 无损 FLAC 母带与质检 | 不做通用产品立项、盲测 UX 契约评审或跨套件元编排 | Agents: `music-composer`, `music-producer`, `music-master-qc`<br>Skills: `/music-compose`, `/music-produce`, `/music-master` |
-| [`agi-agent/`](agi-agent/README.md) | `open-agi` (v0.1.0) | 自主总控元编排 | 高层目标拆解、跨套件路由、Phase 0 跨夜预授权闸口、隔离 worktree 并行施工、`.agi/STATE.json` 续跑账本、客观校验与 2 轮熔断、开源卫生收口 | 不内置第二套 PM 红线/UX 盲测 rubric（委托 `open-pm`）；不重复影视/音乐工艺（委托 `open-movie` / `open-music`） | Agents: `agi-commander`, `agi-builder`, `agi-verifier`<br>Skills: `/agi-run`, `/agi-resume`, `/agi-ship` |
+| [`agi-agent/`](agi-agent/README.md) | `open-agi` (v0.2.0) | 轻量跨夜护栏 | **仅用于跨夜/长程无人值守工程**：睡前一次预授权、跨套件路由、`.agi/STATE.json` 续跑账本、客观校验与 2 轮熔断、发版卫生 | 不干涉日常开发规划；不内置第二套 PM 红线/UX 盲测 rubric（委托 `open-pm`）；不重复影视/音乐工艺 | Agents: `agi-commander`, `agi-builder`, `agi-verifier`<br>Skills: `/agi-run`, `/agi-resume`, `/agi-ship` |
 
 > 各套件独立安装、互不重叠：只读裁判节点（`pm-critic`、`movie-qc`、`music-master-qc`、`agi-verifier`）均硬禁 `write_file` / `edit_file`；侦察节点（`pm-scout`）同时硬禁 `run_command`。
 
@@ -77,7 +77,7 @@ openAgents/
 │       ├── music-compose/             # SKILL.md + taste-and-songwriting.md
 │       ├── music-produce/             # SKILL.md + open-model-shootout.md
 │       └── music-master/              # SKILL.md + mastering-flac-spec.md + audio_qc.py
-└── agi-agent/                         # open-agi v0.1.0
+└── agi-agent/                         # open-agi v0.2.0
     ├── plugin.json
     ├── README.md
     ├── assets/logo.svg

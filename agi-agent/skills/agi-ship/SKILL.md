@@ -1,54 +1,14 @@
 ---
 name: agi-ship
-description: 最终开源发布卫生门禁。审计隐私与密钥、确保一键 verify.sh 可用、校验文档与插件/包清单，并在不强制推送或自动发布的前提下完成本地打包。
+description: 发版前开源卫生检查与本地打包门禁：查熔断清零、隐私/密钥/路径、一键 verify.sh 与本地产物，禁止擅自强推或自动发布。
 ---
 
-# `/agi-ship` — 开源卫生与本地打包门禁
+# `/agi-ship` — 卫生检查与本地打包
 
-当实现与验证全部通过（`PHASE_5_SHIP`）或准备将存量仓库打磨为干净开源版本时，使用 `/agi-ship`。
-
-## 硬性安全规则
-
-- 未经用户明确批准，**严禁**执行 `git push --force`、删除远端分支、发布到包仓库或创建公开 Release。
-- **严禁**用 `|| true`、跳过测试或桩脚本掩盖失败检查。
-- 临时打包或冒烟测试输出统一放入临时目录并在结束后清理。
-
-## 检查清单
-
-### 1. 前置状态检查
-若存在 `.agi/STATE.json`，先确认无阻塞发现项且熔断器未触发：
-```bash
-python3 ../agi-run/scripts/state_ledger.py check-breaker
-```
-若退出码为 `2`，或仍有 `P0`/`P1` 发现项处于 `OPEN`/`ACCEPT`，禁止进入打包交付。
-
-### 2. 隐私、密钥与卫生扫描
-确认仓库中：
-- 无硬编码个人文件系统路径、私有仓库名或内部主机名。
-- 无已提交凭证、`.env` 文件、Token 或私钥。
-- 无残留草稿文件、构建缓存或非预期二进制大文件。
-- 具备清晰的 `.gitignore` 与 `LICENSE`（并与清单元数据中的许可证一致）。
-
-### 3. 一键验证脚本（`verify.sh`）
-确认（或交由 `agi-builder` 编写并由 `agi-verifier` 独立验证）仓库根目录存在可复现的 `verify.sh`，覆盖：
-- 构建 / 语法 / Schema 校验
-- 单元 / 组件测试
-- 最小冒烟验证（适用时覆盖 1 条正向 + 1 条负向路径）
-干净执行并确认退出码为 `0`。
-
-### 4. 文档与清单就绪
-- `README.md` 涵盖用途、快速开始、依赖要求、许可证以及 `verify.sh` 执行方式。
-- 所有相对 Markdown 链接均指向真实存在的文件。
-- 包/插件清单中的 `name`、`version`、`license` 与入口点保持一致。
-
-### 5. 本地打包与用户交接
-- 构建本地可分发归档/包（若技术栈适用）并核验包内内容——绝不远端发布。
-- 若存在台账则更新阶段：
-  ```bash
-  python3 ../agi-run/scripts/state_ledger.py set-phase --phase COMPLETED --note "本地打包与卫生检查通过"
-  ```
-- 向用户提交简明 Ship Summary，包含：
-  - 执行过的命令与退出码
-  - 产出的本地产物路径
-  - 已延后的 `P2` 项（如有）
-  - 可选的后续命令，由用户自行审阅、提交、推送或发布。
+1. **熔断清零**：若存在 `.agi/STATE.json`，先确认无未决 `P0`/`P1` 且 `check-breaker` 退出 `0`：
+   ```bash
+   python3 ../agi-run/scripts/state_ledger.py check-breaker
+   ```
+2. **开源卫生**：核查无硬编码个人路径、私钥/Token/`.env`、缓存垃圾；确认 `LICENSE` 与 `.gitignore`（含运行态目录）齐全。
+3. **一键验收绿**：确认仓库根目录 `verify.sh`（或等价入口）可执行且退出 `0`，严禁 `|| true` 掩盖失败；文档相对链接与 manifest 版本一致。
+4. **本地收口汇报**：仅在本地生成分发包并更新台账（`python3 ../agi-run/scripts/state_ledger.py set-phase --phase COMPLETED --note "本地检查通过"`）。**未经明确确认，严禁 `git push --force` 或公开发布。**
