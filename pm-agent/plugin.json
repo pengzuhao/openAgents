@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "open-pm",
   "displayName": "Open PM",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "强观点产品经理 Agent 套件，覆盖 0 到 1 立项与需求减法、半成品项目体检重构以及基于 V1-V8 红线的零上下文盲测验收。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

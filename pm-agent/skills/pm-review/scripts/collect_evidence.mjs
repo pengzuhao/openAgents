@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * open-pm v0.7.0 — Shared Cold Evidence Collector for Dual-Seat /pm-review
+ * open-pm v0.8.0 — Shared Cold Evidence Collector for Dual-Seat /pm-review
  *
  * Launches Chromium ONCE to collect baseline desktop (1280x800), mid-pane (780x800),
  * and mobile (390x844) screenshots plus machine-verifiable DOM/console/network/SW/
@@ -386,7 +386,7 @@ async function main() {
     const allViewports = [desktop, midPane, mobile];
     const summary = {
       ok: true,
-      version: '0.7.0',
+      version: '0.8.0',
       collectedAt: new Date().toISOString(),
       url: args.url,
       repo: args.repo,

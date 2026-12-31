@@ -3,7 +3,7 @@ name: pm-kickoff
 description: "新项目 0→1 头部产品把关与立项编排：竞品调研、需求减法、1 页纸契约与多版可交互 HTML 原型拍板。触发词：立项、新项目、0→1、需求梳理、需求减法、写 SPEC、画原型、做个新应用/新工具、pm-kickoff、new product、product kickoff、spec、prototype。"
 ---
 
-# pm-kickoff — 新项目 0→1 头部把关（v0.7.0）
+# pm-kickoff — 新项目 0→1 头部把关（v0.8.0）
 
 目标：在写第一行业务代码前，把“做什么、坚决不做什么、凭什么更好用、长什么样”钉死在 1 页纸契约和可交互原型上。通用产品六公理与验收红线以 `../pm-review/references/veto-rubric.md` 为唯一 SSOT。
 

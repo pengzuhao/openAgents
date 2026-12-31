@@ -1,4 +1,4 @@
-# Open PM（v0.7.0）
+# Open PM（v0.8.0）
 
 有主见、领域无关的通用产品经理 Agent 套件。把**竞品侦察、减法定型、多版原型拍板、半成品手术单**与**零上下文 V1–V8 盲测验收**封装为可复用的 Antigravity 原生插件，杜绝“工程师自嗨毛坯房”、机械一刀切阈值和“改完丢老约定”。
 
@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `/pm-kickoff` | 新项目 0→1 立项 | 调 `pm-scout` 调研 -> 追问边界 -> 基于真实样本定标，生成 1 页 `.pm/SPEC.md` 与 `.pm/NON_NEGOTIABLES.md` -> UI 项目输出 2–3 版可交互 HTML 原型 -> **人工拍板后才允许开工** |
 | `/pm-refactor` | 半成品诊断与重构 | 盘点现状与规范主交互面基线、锁死隐性约定 -> 输出 `.pm/REFACTOR_PLAN.md`（必删冗余 / 不可回归约定 / 范式替换方案）-> 同步锁定 `.pm/NON_NEGOTIABLES.md` -> **确认后动手** |
-| `/pm-review` | 尾部独立盲测验收 | 预采共享证据包（`skills/pm-review/scripts/collect_evidence.mjs`）-> 三级复验分档（Tier 1 双席并行 / Tier 2 Scope Lock / Tier 3 尾项定向收口），对照 SSOT `veto-rubric.md` 裁决 |
+| `/pm-review` | 尾部独立盲测验收 | 预采共享证据包（`skills/pm-review/scripts/collect_evidence.mjs`）-> 三级复验分档（Tier 1 双席并行 / Tier 2 Scope Lock / Tier 3 尾项定向收口），区分发版门禁与只读体检 `V8` 口径，内置反误报历史溯源（`Zero Name-Guessing` / 整改前反证复核闸门），对照 SSOT `veto-rubric.md` 裁决 |
 
 ## 六大通用产品公理（SSOT）
 
@@ -52,7 +52,7 @@
 
 立项、重构与验收时按项目形态自动挂载 1–2 张：
 
-1. `desktop-app.md` — 桌面与跨端客户端（免脚本启停、零无谓权限、单生命周期、运行载体边界验证）
+1. `desktop-app.md` — 桌面与跨端客户端（免脚本启停、零无谓权限、单生命周期、跨主题浮窗对比度与瞬态 HUD 生命周期/配置隔离、运行载体边界验证）
 2. `web-and-mcp-ui.md` — Web 与交互式 UI（3 秒看懂、多端同源、资产可见与区块互斥、四态与多视口无碰撞）
 3. `ops-and-console.md` — 运维与控制台（高噪场景快速排障、降噪不漏报、零单位精度错误）
 4. `creative-and-content.md` — 创意与内容产品（反 AI 套话、按作品特性校准节奏与参数、跨段一致性）
