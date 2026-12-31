@@ -1,5 +1,8 @@
 .DS_Store
 .pm/
+.agi/
 .autopilot/
 *.local.json
 tmp/
+__pycache__/
+*.pyc

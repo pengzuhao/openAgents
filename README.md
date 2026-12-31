@@ -16,7 +16,7 @@
 ## 30 秒安装与校验
 
 ```bash
-# 1. 运行全仓静态校验（Schema、权限边界、全局唯一性、相对路径、Python 语法、防泄露扫描与负例测试）
+# 1. 运行全仓静态校验（Schema、LICENSE/.gitignore、权限边界、全局唯一性、全仓相对链接、Python 语法、CLI 正反例冒烟、防泄露扫描与负例测试）
 ./scripts/verify.sh
 
 # 2. 一次性校验并以 symlink 模式安装全部 4 个套件到本地 Antigravity 插件目录
@@ -36,10 +36,11 @@
 ```text
 openAgents/
 ├── README.md
+├── LICENSE
 ├── .gitignore
 ├── scripts/
 │   ├── install-agy-plugin.sh          # 支持 --all / --plugin / --mode / --force
-│   └── verify.sh                      # 支持 --fast / --live，覆盖全部已初始化套件
+│   └── verify.sh                      # 支持 --fast / --live：全仓链接、LICENSE/.gitignore 与 4 个 Python 工具 CLI 正反例冒烟
 ├── pm-agent/                          # open-pm v0.7.0
 │   ├── plugin.json
 │   ├── README.md

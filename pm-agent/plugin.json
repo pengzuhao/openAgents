@@ -3,7 +3,7 @@
   "name": "open-pm",
   "displayName": "Open PM",
   "version": "0.7.0",
-  "description": "Opinionated product manager agent suite for 0-to-1 kickoff, half-baked project refactoring, and zero-context V1-V8 veto reviews.",
+  "description": "强观点产品经理 Agent 套件，覆盖 0 到 1 立项与需求减法、半成品项目体检重构以及基于 V1-V8 红线的零上下文盲测验收。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/pm-kickoff 帮我立项一个新产品，先做竞品调研和需求减法",

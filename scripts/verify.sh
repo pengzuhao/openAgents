@@ -10,7 +10,8 @@ usage() {
 Usage: verify.sh [--fast | --live]
 
 Options:
-  --fast    Run static validation, frontmatter/tool checks, path checks, hygiene scan, and negative test (default)
+  --fast    Run static validation, LICENSE/.gitignore checks, frontmatter/tool checks,
+            full-repo markdown link checks, hygiene scan, CLI smoke tests, and negative test (default)
   --live    Run all --fast checks plus live installation checks via 'agy plugin list --json'
   -h, --help  Show this help message
 EOF
@@ -61,6 +62,25 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
+TMP_WORK="$(mktemp -d)"
+cleanup() {
+  rm -rf "$TMP_WORK"
+}
+trap cleanup EXIT
+
+# Repo root checks: LICENSE and .gitignore
+if [[ -f "${REPO_ROOT}/LICENSE" ]]; then
+  pass "repo root: LICENSE exists"
+else
+  fail "repo root: LICENSE is missing"
+fi
+
+if [[ -f "${REPO_ROOT}/.gitignore" ]] && grep -qxF ".agi/" "${REPO_ROOT}/.gitignore"; then
+  pass "repo root: .gitignore includes .agi/"
+else
+  fail "repo root: .gitignore missing or does not include .agi/"
+fi
+
 # Discover initialized top-level plugin suites (dirs containing plugin.json)
 PLUGIN_DIRS=()
 for entry in "${REPO_ROOT}"/*; do
@@ -96,7 +116,7 @@ for PLUGIN_DIR in "${PLUGIN_DIRS[@]}"; do
   fi
 done
 
-# Positive checks: stdlib Python validator across all suites + whole-repo hygiene scan
+# Positive checks: stdlib Python validator across all suites + whole-repo links & hygiene scan
 if PY_RESULT="$(python3 - "$REPO_ROOT" "${PLUGIN_DIRS[@]}" <<'PY'
 import glob
 import json
@@ -163,12 +183,18 @@ def parse_frontmatter(path: str) -> dict:
             data[key] = strip_quotes(val)
     return data
 
+def strip_fenced_code(md_text: str) -> str:
+    # Remove fenced code blocks so code examples are not treated as markdown links
+    return re.sub(r"```.*?```", "", md_text, flags=re.DOTALL)
+
 errors = []
 checks_passed = []
 
 ref_pattern = re.compile(
     r"(?:`|\()((?:references/|\.\./skills/|\.\./[a-z0-9-]+/)[A-Za-z0-9_./*-]+)(?:`|\))"
 )
+# Match markdown links (allowing inline backticks inside link text) before standalone inline code spans
+md_link_pattern = re.compile(r"\[(?:`[^`\n]*`|[^\]`])+\]\(([^)]+)\)|`[^`\n]*`")
 
 # Leak-guard tokens constructed dynamically so this script does not self-match
 leaked_tokens = [
@@ -198,6 +224,11 @@ seen_agents = {}
 seen_skills = {}
 py_scripts_checked = 0
 py_err_before = 0
+md_link_docs = []
+
+root_readme = os.path.join(repo_root, "README.md")
+if os.path.isfile(root_readme):
+    md_link_docs.append(root_readme)
 
 for plugin_dir in plugin_dirs:
     rel_suite = os.path.relpath(plugin_dir, repo_root)
@@ -220,6 +251,10 @@ for plugin_dir in plugin_dirs:
             checks_passed.append(f"{rel_suite}: manifest ({plugin_name} v{plugin_version})")
     except Exception as e:
         errors.append(f"{rel_suite}/plugin.json: failed to parse: {e}")
+
+    suite_readme = os.path.join(plugin_dir, "README.md")
+    if os.path.isfile(suite_readme):
+        md_link_docs.append(suite_readme)
 
     # Check agents/*.md
     agent_files = sorted(glob.glob(os.path.join(plugin_dir, "agents", "*.md")))
@@ -259,6 +294,13 @@ for plugin_dir in plugin_dirs:
 
     # Check skills/*/SKILL.md
     skill_files = sorted(glob.glob(os.path.join(plugin_dir, "skills", "*", "SKILL.md")))
+    ref_files = sorted(
+        glob.glob(os.path.join(plugin_dir, "skills", "*", "references", "**", "*.md"), recursive=True)
+    )
+    md_link_docs.extend(agent_files)
+    md_link_docs.extend(skill_files)
+    md_link_docs.extend(ref_files)
+
     skill_err_before = len(errors)
     if not skill_files:
         errors.append(f"{rel_suite}: no skill SKILL.md files found under skills/*/")
@@ -368,6 +410,41 @@ for plugin_dir in plugin_dirs:
         if len(errors) == version_err_before:
             checks_passed.append(f"{rel_suite}: collector version sync ({plugin_version})")
 
+# Full-repo markdown [text](path) relative link check
+md_link_err_before = len(errors)
+md_links_checked = 0
+for doc in sorted(set(md_link_docs)):
+    rel_doc = os.path.relpath(doc, repo_root)
+    base_dir = os.path.dirname(doc)
+    with open(doc, "r", encoding="utf-8") as f:
+        raw_content = f.read()
+    content = strip_fenced_code(raw_content)
+    for m in md_link_pattern.finditer(content):
+        if m.group(1) is None:
+            continue
+        target_expr = m.group(1).strip()
+        if not target_expr:
+            continue
+        raw_url = target_expr.split()[0].strip("<>")
+        if (
+            raw_url.startswith("#")
+            or raw_url.startswith("http://")
+            or raw_url.startswith("https://")
+            or raw_url.startswith("mailto:")
+        ):
+            continue
+        path_part = raw_url.split("#", 1)[0].split("?", 1)[0]
+        if not path_part:
+            continue
+        md_links_checked += 1
+        target = os.path.normpath(os.path.join(base_dir, path_part))
+        if not os.path.exists(target):
+            errors.append(f"{rel_doc}: dead markdown relative link: {raw_url}")
+if len(errors) == md_link_err_before:
+    checks_passed.append(
+        f"full-repo markdown relative links ({md_links_checked} links across {len(set(md_link_docs))} files)"
+    )
+
 # Global uniqueness checks across all initialized suites
 uniq_err_before = len(errors)
 for kind, mapping in (
@@ -425,12 +502,239 @@ else
   FAIL_COUNT=$((FAIL_COUNT + 1))
 fi
 
+# Embedded real CLI 1-positive + 1-negative smoke tests (--fast and --live)
+if SMOKE_OUT="$(python3 - "$REPO_ROOT" "$TMP_WORK" <<'PY'
+import json
+import math
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+repo_root = Path(sys.argv[1])
+tmp_dir = Path(sys.argv[2]) / "smoke"
+tmp_dir.mkdir(parents=True, exist_ok=True)
+
+passed = []
+errors = []
+
+def run_cli(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+def expect_rc(label, cmd, expected):
+    proc = run_cli(cmd)
+    if proc.returncode != expected:
+        errors.append(
+            f"smoke {label}: expected exit {expected}, got {proc.returncode}; "
+            f"stdout={proc.stdout.strip()!r} stderr={proc.stderr.strip()!r}"
+        )
+        return None
+    return proc
+
+# 1. movie-agent CLI smoke tests
+movie_dir = repo_root / "movie-agent"
+if movie_dir.is_dir():
+    poly_py = movie_dir / "skills" / "movie-script" / "scripts" / "polyphone_check.py"
+    clean_json = tmp_dir / "poly_clean.json"
+    clean_json.write_text(
+        json.dumps([{"id": "S001", "dialogue": "风停了"}, {"id": "S002", "dialogue": "天快亮了"}], ensure_ascii=False),
+        encoding="utf-8",
+    )
+    bad_txt = tmp_dir / "poly_bad.txt"
+    bad_txt.write_text("S001: 请立刻打开校表仔细检查今天晚上的每一个细节\n", encoding="utf-8")
+
+    ok_before = len(errors)
+    p_pos = expect_rc("polyphone_check pos", [sys.executable, str(poly_py), str(clean_json)], 0)
+    if p_pos is not None:
+        data = json.loads(p_pos.stdout)
+        if not data.get("ok"):
+            errors.append(f"smoke polyphone_check pos: expected ok=true, got {data}")
+    p_neg = expect_rc("polyphone_check neg", [sys.executable, str(poly_py), str(bad_txt)], 2)
+    if p_neg is not None:
+        data = json.loads(p_neg.stdout)
+        issues = data.get("issues", [])
+        if not any(i.get("type") == "too_long" for i in issues):
+            errors.append(f"smoke polyphone_check neg: expected too_long issue, got {data}")
+        if not any(i.get("type") == "polyphone" and i.get("char") == "校" for i in issues):
+            errors.append(f"smoke polyphone_check neg: expected polyphone issue for '校', got {data}")
+    if len(errors) == ok_before:
+        passed.append("smoke test: polyphone_check.py (pos exit 0, neg exit 2 with '校' + too_long)")
+
+    manifest_py = movie_dir / "skills" / "movie-shoot" / "scripts" / "shot_manifest_tool.py"
+    manifest_path = tmp_dir / "manifest.json"
+    ok_before = len(errors)
+    expect_rc(
+        "shot_manifest init",
+        [sys.executable, str(manifest_py), "init", "--manifest", str(manifest_path), "--shots", "3", "--max-retries", "1"],
+        0,
+    )
+    expect_rc(
+        "shot_manifest claim gpu-1",
+        [sys.executable, str(manifest_py), "next-batch", "--manifest", str(manifest_path), "--size", "1", "--claim", "--worker", "gpu-1"],
+        0,
+    )
+    expect_rc(
+        "shot_manifest recover-stale gpu-1",
+        [sys.executable, str(manifest_py), "recover-stale", "--manifest", str(manifest_path), "--worker", "gpu-1"],
+        0,
+    )
+    expect_rc(
+        "shot_manifest claim gpu-2",
+        [sys.executable, str(manifest_py), "next-batch", "--manifest", str(manifest_path), "--size", "1", "--claim", "--worker", "gpu-2"],
+        0,
+    )
+    expect_rc(
+        "shot_manifest mark S001 done",
+        [sys.executable, str(manifest_py), "mark", "--manifest", str(manifest_path), "--id", "S001", "--status", "done"],
+        0,
+    )
+    expect_rc(
+        "shot_manifest mark S002 failed",
+        [sys.executable, str(manifest_py), "mark", "--manifest", str(manifest_path), "--id", "S002", "--status", "failed", "--error", "timeout"],
+        0,
+    )
+    expect_rc(
+        "shot_manifest requeue S002 (1st)",
+        [sys.executable, str(manifest_py), "requeue", "--manifest", str(manifest_path), "--id", "S002", "--error", "retry 1"],
+        0,
+    )
+    expect_rc(
+        "shot_manifest requeue S002 (2nd limit)",
+        [sys.executable, str(manifest_py), "requeue", "--manifest", str(manifest_path), "--id", "S002", "--error", "retry 2"],
+        3,
+    )
+    expect_rc(
+        "shot_manifest requeue S001 (done)",
+        [sys.executable, str(manifest_py), "requeue", "--manifest", str(manifest_path), "--id", "S001", "--error", "invalid"],
+        1,
+    )
+    if len(errors) == ok_before:
+        passed.append("smoke test: shot_manifest_tool.py (worker claim, recover-stale, retry limit exit 3, done requeue exit 1)")
+
+# 2. music-agent CLI smoke tests
+music_dir = repo_root / "music-agent"
+if music_dir.is_dir():
+    audio_py = music_dir / "skills" / "music-master" / "scripts" / "audio_qc.py"
+    wav_path = tmp_dir / "audible_48k.wav"
+    sr = 48000
+    duration_s = 2
+    n_frames = sr * duration_s
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        frames = bytearray()
+        for i in range(n_frames):
+            sample = int(12000 * math.sin(2.0 * math.pi * 440.0 * i / sr))
+            frames.extend(struct.pack("<h", sample))
+        wf.writeframes(frames)
+
+    lrc_ok = tmp_dir / "ok_bilingual.lrc"
+    lrc_ok.write_text(
+        "[ti:Smoke]\n[00:00.50]Line one\n[00:00.50]第一行\n[00:01.20]Line two\n",
+        encoding="utf-8",
+    )
+    lrc_oob = tmp_dir / "oob_order.lrc"
+    lrc_oob.write_text(
+        "[00:01.50]Second\n[00:00.50]First\n",
+        encoding="utf-8",
+    )
+    lrc_long = tmp_dir / "too_long_ts.lrc"
+    lrc_long.write_text(
+        "[00:00.50]Start\n[00:05.00]Beyond end\n",
+        encoding="utf-8",
+    )
+
+    ok_before = len(errors)
+    p_wav_ok = expect_rc("audio_qc wav+lrc pos", [sys.executable, str(audio_py), "--lrc", str(lrc_ok), "--audio", str(wav_path)], 0)
+    if p_wav_ok is not None:
+        data = json.loads(p_wav_ok.stdout)
+        if not data.get("ok"):
+            errors.append(f"smoke audio_qc wav+lrc pos: expected ok=true, got {data}")
+    expect_rc("audio_qc out-of-order lrc neg", [sys.executable, str(audio_py), "--lrc", str(lrc_oob)], 2)
+    expect_rc("audio_qc lrc > wav duration neg", [sys.executable, str(audio_py), "--lrc", str(lrc_long), "--audio", str(wav_path)], 2)
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    flac_note = "no ffmpeg"
+    if ffmpeg_bin:
+        flac_sine = tmp_dir / "sine_96k24b.flac"
+        flac_silent = tmp_dir / "silent_96k24b.flac"
+        g1 = run_cli([
+            ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=96000:duration=1",
+            "-ar", "96000", "-sample_fmt", "s32", "-c:a", "flac", str(flac_sine),
+        ])
+        g2 = run_cli([
+            ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "anullsrc=r=96000:cl=stereo",
+            "-t", "1", "-ar", "96000", "-sample_fmt", "s32", "-c:a", "flac", str(flac_silent),
+        ])
+        if g1.returncode != 0 or g2.returncode != 0:
+            errors.append(f"smoke audio_qc ffmpeg generation failed: sine={g1.stderr!r} silent={g2.stderr!r}")
+        else:
+            p_flac_ok = expect_rc("audio_qc flac sine pos", [sys.executable, str(audio_py), "--audio", str(flac_sine)], 0)
+            if p_flac_ok is not None:
+                data = json.loads(p_flac_ok.stdout)
+                sc = (data.get("checks", {}).get("audio", {}).get("header", {}) or {}).get("silence_check")
+                if not isinstance(sc, dict) or sc.get("decoder") != "ffmpeg_volumedetect":
+                    errors.append(f"smoke audio_qc flac sine pos: expected ffmpeg_volumedetect, got {sc}")
+            expect_rc("audio_qc flac silent neg", [sys.executable, str(audio_py), "--audio", str(flac_silent)], 2)
+            flac_note = "with 96k/24b FLAC sine pos + silent neg"
+    if len(errors) == ok_before:
+        passed.append(f"smoke test: audio_qc.py (WAV/LRC pos, order neg, duration neg; {flac_note})")
+
+# 3. agi-agent CLI smoke tests
+agi_dir = repo_root / "agi-agent"
+if agi_dir.is_dir():
+    ledger_py = agi_dir / "skills" / "agi-run" / "scripts" / "state_ledger.py"
+    s1 = tmp_dir / "state_pos.json"
+    s2 = tmp_dir / "state_breaker.json"
+
+    ok_before = len(errors)
+    expect_rc("state_ledger init s1", [sys.executable, str(ledger_py), "init", "--state", str(s1), "--project", "demo", "--mode", "greenfield"], 0)
+    expect_rc("state_ledger set-phase s1", [sys.executable, str(ledger_py), "set-phase", "--state", str(s1), "--phase", "PHASE_3_VERIFY", "--preflight-approved"], 0)
+    expect_rc("state_ledger add-finding s1", [sys.executable, str(ledger_py), "add-finding", "--state", str(s1), "--id", "F-001", "--severity", "P0", "--title", "demo blocker"], 0)
+    expect_rc("state_ledger record-round 1 s1", [sys.executable, str(ledger_py), "record-round", "--state", str(s1), "--round", "1", "--verdict", "PASS", "--verified", "F-001"], 0)
+    expect_rc("state_ledger check-breaker s1", [sys.executable, str(ledger_py), "check-breaker", "--state", str(s1)], 0)
+    expect_rc("state_ledger duplicate round s1", [sys.executable, str(ledger_py), "record-round", "--state", str(s1), "--round", "1", "--verdict", "PASS"], 1)
+
+    expect_rc("state_ledger init s2", [sys.executable, str(ledger_py), "init", "--state", str(s2), "--project", "demo-breaker", "--mode", "retrofit"], 0)
+    expect_rc("state_ledger set-phase s2", [sys.executable, str(ledger_py), "set-phase", "--state", str(s2), "--phase", "PHASE_3_VERIFY", "--preflight-approved"], 0)
+    expect_rc("state_ledger add-finding s2", [sys.executable, str(ledger_py), "add-finding", "--state", str(s2), "--id", "F-001", "--severity", "P0", "--title", "stuck blocker"], 0)
+    expect_rc("state_ledger fail round 1 s2", [sys.executable, str(ledger_py), "record-round", "--state", str(s2), "--round", "1", "--verdict", "FAIL", "--failed", "F-001"], 0)
+    expect_rc("state_ledger fail round 2 s2", [sys.executable, str(ledger_py), "record-round", "--state", str(s2), "--round", "2", "--verdict", "FAIL", "--failed", "F-001"], 0)
+    expect_rc("state_ledger check-breaker tripped s2", [sys.executable, str(ledger_py), "check-breaker", "--state", str(s2)], 2)
+    expect_rc("state_ledger reset-breaker s2", [sys.executable, str(ledger_py), "reset-breaker", "--state", str(s2), "--reason", "approved new approach"], 0)
+    p_cb = expect_rc("state_ledger check-breaker reset s2", [sys.executable, str(ledger_py), "check-breaker", "--state", str(s2)], 0)
+    if p_cb is not None:
+        cb = json.loads(p_cb.stdout)
+        if cb.get("tripped") is not False or cb.get("scopeLock") is not True:
+            errors.append(f"smoke state_ledger reset check: expected tripped=false & scopeLock=true, got {cb}")
+    if len(errors) == ok_before:
+        passed.append("smoke test: state_ledger.py (pos exit 0, dup round exit 1, breaker trip exit 2 -> reset exit 0)")
+
+for msg in passed:
+    print(f"[PASS] {msg}")
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+PY
+)"; then
+  echo "$SMOKE_OUT"
+  ADDED_SMOKE="$(printf '%s\n' "$SMOKE_OUT" | grep -c '^\[PASS\]' || true)"
+  PASS_COUNT=$((PASS_COUNT + ADDED_SMOKE))
+else
+  [[ -n "$SMOKE_OUT" ]] && echo "$SMOKE_OUT"
+  FAIL_COUNT=$((FAIL_COUNT + 1))
+fi
+
 # Negative check: invalid plugin.json missing 'name' must fail strict validation
-TMP_BAD="$(mktemp -d)"
-cleanup() {
-  rm -rf "$TMP_BAD"
-}
-trap cleanup EXIT
+TMP_BAD="${TMP_WORK}/bad-plugin"
+mkdir -p "$TMP_BAD"
 printf '{}\n' > "${TMP_BAD}/plugin.json"
 if agy plugin validate --strict "$TMP_BAD" >/dev/null 2>&1; then
   fail "negative check: invalid empty plugin.json unexpectedly passed strict validation"
