@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-PLUGIN_NAME="open-pm"
+PLUGIN_ARG="pm-agent"
 MODE="symlink"
 FORCE=0
 
@@ -13,10 +13,10 @@ usage() {
 Usage: install-agy-plugin.sh [options]
 
 Options:
-  --plugin <name>       Plugin directory name under plugins/ (default: open-pm)
-  --mode <symlink|copy> Install mode (default: symlink)
-  --force               Replace existing target plugin directory or symlink
-  -h, --help            Show this help message
+  --plugin <dir-or-name>  Plugin suite directory (e.g. pm-agent) or manifest name (e.g. open-pm) (default: pm-agent)
+  --mode <symlink|copy>   Install mode (default: symlink)
+  --force                 Replace existing target plugin directory or symlink
+  -h, --help              Show this help message
 EOF
 }
 
@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
         echo "Error: --plugin requires a value" >&2
         exit 1
       fi
-      PLUGIN_NAME="$2"
+      PLUGIN_ARG="$2"
       shift 2
       ;;
     --mode)
@@ -59,14 +59,62 @@ if [[ "$MODE" != "symlink" && "$MODE" != "copy" ]]; then
   exit 1
 fi
 
-if [[ "$PLUGIN_NAME" == *"/"* || "$PLUGIN_NAME" == "." || "$PLUGIN_NAME" == ".." || -z "$PLUGIN_NAME" ]]; then
-  echo "Error: invalid plugin name: '$PLUGIN_NAME'" >&2
+if [[ "$PLUGIN_ARG" == *"/"* || "$PLUGIN_ARG" == "." || "$PLUGIN_ARG" == ".." || -z "$PLUGIN_ARG" ]]; then
+  echo "Error: invalid plugin selector: '$PLUGIN_ARG'" >&2
   exit 1
 fi
 
-PLUGIN_SRC="${REPO_ROOT}/plugins/${PLUGIN_NAME}"
-if [[ ! -f "${PLUGIN_SRC}/plugin.json" ]]; then
-  echo "Error: plugin manifest not found at ${PLUGIN_SRC}/plugin.json" >&2
+RESOLVED="$(python3 - "$REPO_ROOT" "$PLUGIN_ARG" <<'PY'
+import glob
+import json
+import os
+import sys
+
+repo_root, arg = sys.argv[1], sys.argv[2]
+
+def read_manifest_name(plugin_dir: str):
+    manifest_path = os.path.join(plugin_dir, "plugin.json")
+    if not os.path.isfile(manifest_path):
+        return None
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    name = str(data.get("name", "")).strip()
+    return name
+
+candidates = [
+    os.path.join(repo_root, arg),
+    os.path.join(repo_root, "plugins", arg),
+]
+for cand in candidates:
+    if os.path.isfile(os.path.join(cand, "plugin.json")):
+        name = read_manifest_name(cand)
+        print(f"{cand}\n{name}")
+        sys.exit(0)
+
+for manifest_path in sorted(glob.glob(os.path.join(repo_root, "*", "plugin.json"))):
+    plugin_dir = os.path.dirname(manifest_path)
+    if os.path.basename(plugin_dir) in (".git", "scripts", "plugins"):
+        continue
+    try:
+        name = read_manifest_name(plugin_dir)
+    except Exception:
+        continue
+    if name == arg:
+        print(f"{plugin_dir}\n{name}")
+        sys.exit(0)
+
+sys.exit(1)
+PY
+)" || {
+  echo "Error: plugin '${PLUGIN_ARG}' not found under ${REPO_ROOT}/<suite>/, ${REPO_ROOT}/plugins/, or by manifest name" >&2
+  exit 1
+}
+
+PLUGIN_SRC="$(printf '%s\n' "$RESOLVED" | sed -n '1p')"
+MANIFEST_NAME="$(printf '%s\n' "$RESOLVED" | sed -n '2p')"
+
+if [[ -z "$MANIFEST_NAME" || "$MANIFEST_NAME" == *"/"* || "$MANIFEST_NAME" == "." || "$MANIFEST_NAME" == ".." ]]; then
+  echo "Error: invalid manifest 'name' ('${MANIFEST_NAME}') in ${PLUGIN_SRC}/plugin.json" >&2
   exit 1
 fi
 
@@ -75,11 +123,12 @@ if ! command -v agy >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Validating plugin '${PLUGIN_NAME}'..."
+SUITE_REL="${PLUGIN_SRC#${REPO_ROOT}/}"
+echo "Validating plugin '${MANIFEST_NAME}' (${SUITE_REL})..."
 agy plugin validate --strict "$PLUGIN_SRC"
 
 DEST_BASE="${HOME}/.gemini/config/plugins"
-DEST="${DEST_BASE}/${PLUGIN_NAME}"
+DEST="${DEST_BASE}/${MANIFEST_NAME}"
 mkdir -p "$DEST_BASE"
 
 resolve_path() {
@@ -131,7 +180,7 @@ fi
 cat <<EOF
 
 Next steps:
-  1. Run 'agy plugin list' (or './scripts/verify.sh --live') to confirm '${PLUGIN_NAME}' is enabled.
-  2. Open Antigravity App -> Plugins -> Installed -> '${PLUGIN_NAME}' to inspect details.
+  1. Run 'agy plugin list' (or './scripts/verify.sh --live') to confirm '${MANIFEST_NAME}' is enabled.
+  2. Open Antigravity App -> Plugins -> Installed -> '${MANIFEST_NAME}' to inspect details.
   3. Switch to the 'Software Engineering' layout to see the Custom Agents section.
 EOF

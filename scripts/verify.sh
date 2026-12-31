@@ -61,18 +61,43 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-PLUGIN_DIR="${REPO_ROOT}/plugins/open-pm"
+# Discover initialized top-level plugin suites (dirs containing plugin.json)
+PLUGIN_DIRS=()
+for entry in "${REPO_ROOT}"/*; do
+  [[ -d "$entry" ]] || continue
+  base="$(basename "$entry")"
+  case "$base" in
+    .git|scripts|plugins)
+      continue
+      ;;
+  esac
+  if [[ -f "${entry}/plugin.json" ]]; then
+    PLUGIN_DIRS+=("$entry")
+  else
+    echo "[INFO] skipped uninitialized suite: ${base}"
+  fi
+done
 
-# Positive check 1: strict plugin validation
-if VALIDATE_OUT="$(agy plugin validate --strict "$PLUGIN_DIR" 2>&1)"; then
-  pass "agy plugin validate --strict plugins/open-pm"
-else
-  fail "agy plugin validate --strict plugins/open-pm"
-  echo "$VALIDATE_OUT" >&2
+if [[ "${#PLUGIN_DIRS[@]}" -eq 0 ]]; then
+  fail "no initialized plugin directories (with plugin.json) found under ${REPO_ROOT}"
+  echo ""
+  echo "Summary (${MODE}): ${PASS_COUNT} passed, ${FAIL_COUNT} failed"
+  exit 1
 fi
 
-# Positive checks 2-7: stdlib Python validator
-if python3 - "$REPO_ROOT" "$PLUGIN_DIR" <<'PY'
+# Positive check 1: strict plugin validation per initialized suite
+for PLUGIN_DIR in "${PLUGIN_DIRS[@]}"; do
+  REL_PLUGIN="${PLUGIN_DIR#${REPO_ROOT}/}"
+  if VALIDATE_OUT="$(agy plugin validate --strict "$PLUGIN_DIR" 2>&1)"; then
+    pass "agy plugin validate --strict ${REL_PLUGIN}"
+  else
+    fail "agy plugin validate --strict ${REL_PLUGIN}"
+    echo "$VALIDATE_OUT" >&2
+  fi
+done
+
+# Positive checks: stdlib Python validator across all suites + whole-repo hygiene scan
+if PY_RESULT="$(python3 - "$REPO_ROOT" "${PLUGIN_DIRS[@]}" <<'PY'
 import glob
 import json
 import os
@@ -80,7 +105,7 @@ import re
 import sys
 
 repo_root = sys.argv[1]
-plugin_dir = sys.argv[2]
+plugin_dirs = sys.argv[2:]
 
 ALLOWED_TOOLS = {
     "read_file",
@@ -141,94 +166,171 @@ def parse_frontmatter(path: str) -> dict:
 errors = []
 checks_passed = []
 
-# Check 2: agents/*.md
-agent_files = sorted(glob.glob(os.path.join(plugin_dir, "agents", "*.md")))
-if not agent_files:
-    errors.append("No agent markdown files found under plugins/open-pm/agents/")
-for af in agent_files:
-    base = os.path.basename(af)
-    try:
-        fm = parse_frontmatter(af)
-    except Exception as e:
-        errors.append(str(e))
-        continue
-    for req in ("name", "description", "tools"):
-        if not fm.get(req):
-            errors.append(f"agents/{base}: missing required frontmatter key '{req}'")
-    tools = fm.get("tools", [])
-    if not isinstance(tools, list) or not tools:
-        errors.append(f"agents/{base}: 'tools' must be a non-empty list")
-        continue
-    unknown = [t for t in tools if t not in ALLOWED_TOOLS]
-    if unknown:
-        errors.append(f"agents/{base}: unknown/disallowed tool(s): {unknown}")
-    if base == "pm-critic.md":
-        forbidden = [t for t in ("write_file", "edit_file") if t in tools]
-        if forbidden:
-            errors.append(f"agents/{base}: forbidden write tool(s) present: {forbidden}")
-    if base == "pm-scout.md":
-        forbidden = [t for t in ("write_file", "edit_file", "run_command") if t in tools]
-        if forbidden:
-            errors.append(f"agents/{base}: forbidden tool(s) present: {forbidden}")
-if agent_files and not any("agents/" in e for e in errors):
-    checks_passed.append(f"agents frontmatter & tool policy ({len(agent_files)} files)")
-
-# Check 3: skills/*/SKILL.md
-skill_files = sorted(glob.glob(os.path.join(plugin_dir, "skills", "*", "SKILL.md")))
-if not skill_files:
-    errors.append("No skill SKILL.md files found under plugins/open-pm/skills/*/")
-for sf in skill_files:
-    skill_dir_name = os.path.basename(os.path.dirname(sf))
-    try:
-        fm = parse_frontmatter(sf)
-    except Exception as e:
-        errors.append(str(e))
-        continue
-    if fm.get("name") != skill_dir_name:
-        errors.append(
-            f"skills/{skill_dir_name}/SKILL.md: frontmatter name '{fm.get('name')}' != directory '{skill_dir_name}'"
-        )
-    if not str(fm.get("description", "")).strip():
-        errors.append(f"skills/{skill_dir_name}/SKILL.md: empty or missing description")
-if skill_files and not any("skills/" in e for e in errors):
-    checks_passed.append(f"skills frontmatter ({len(skill_files)} skills)")
-
-# Check 4: relative references inside agents/*.md and skills/*/SKILL.md
 ref_pattern = re.compile(
-    r"(?:`|\()((?:references/|\.\./skills/|\.\./pm-[a-z0-9-]+/)[A-Za-z0-9_./*-]+)(?:`|\))"
+    r"(?:`|\()((?:references/|\.\./skills/|\.\./[a-z0-9-]+/)[A-Za-z0-9_./*-]+)(?:`|\))"
 )
-ref_count = 0
-ref_errors_before = len(errors)
-for doc in agent_files + skill_files:
-    rel_doc = os.path.relpath(doc, repo_root)
-    base_dir = os.path.dirname(doc)
-    with open(doc, "r", encoding="utf-8") as f:
-        content = f.read()
-    seen = set()
-    for m in ref_pattern.finditer(content):
-        ref_path = m.group(1).strip()
-        if ref_path in seen or "..." in ref_path:
-            continue
-        seen.add(ref_path)
-        ref_count += 1
-        target = os.path.normpath(os.path.join(base_dir, ref_path))
-        if "*" in ref_path:
-            # For glob placeholders like *.md, verify the parent directory exists
-            glob_parent = target
-            while "*" in glob_parent:
-                glob_parent = os.path.dirname(glob_parent)
-            if not os.path.isdir(glob_parent):
-                errors.append(f"{rel_doc}: glob reference parent dir missing: {ref_path}")
-        else:
-            if not os.path.exists(target):
-                errors.append(f"{rel_doc}: referenced path does not exist: {ref_path}")
-if len(errors) == ref_errors_before:
-    checks_passed.append(f"relative references resolved ({ref_count} checked)")
 
-# Check 5: whole-repo hygiene scan (avoid literal forbidden substrings in this script)
+# Leak-guard tokens constructed dynamically so this script does not self-match
+leaked_tokens = [
+    ".ml-" + "topbar",
+    "agy-" + "pet",
+    "Capacitor" + "Http",
+    "isNative" + "Platform",
+    "\u5728\u7ebf\u89d2\u8272\u5305",
+    "api." + "github.com",
+]
+
+for plugin_dir in plugin_dirs:
+    rel_suite = os.path.relpath(plugin_dir, repo_root)
+    manifest_path = os.path.join(plugin_dir, "plugin.json")
+    manifest = {}
+    plugin_name = ""
+    plugin_version = ""
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+        plugin_name = str(manifest.get("name", "")).strip()
+        plugin_version = str(manifest.get("version", "")).strip()
+        if not plugin_name:
+            errors.append(f"{rel_suite}/plugin.json: missing 'name'")
+        if not plugin_version:
+            errors.append(f"{rel_suite}/plugin.json: missing 'version'")
+        if plugin_name and plugin_version:
+            checks_passed.append(f"{rel_suite}: manifest ({plugin_name} v{plugin_version})")
+    except Exception as e:
+        errors.append(f"{rel_suite}/plugin.json: failed to parse: {e}")
+
+    # Check agents/*.md
+    agent_files = sorted(glob.glob(os.path.join(plugin_dir, "agents", "*.md")))
+    agent_err_before = len(errors)
+    if not agent_files:
+        errors.append(f"{rel_suite}: no agent markdown files found under agents/")
+    for af in agent_files:
+        base = os.path.basename(af)
+        try:
+            fm = parse_frontmatter(af)
+        except Exception as e:
+            errors.append(str(e))
+            continue
+        for req in ("name", "description", "tools"):
+            if not fm.get(req):
+                errors.append(f"{rel_suite}/agents/{base}: missing required frontmatter key '{req}'")
+        tools = fm.get("tools", [])
+        if not isinstance(tools, list) or not tools:
+            errors.append(f"{rel_suite}/agents/{base}: 'tools' must be a non-empty list")
+            continue
+        unknown = [t for t in tools if t not in ALLOWED_TOOLS]
+        if unknown:
+            errors.append(f"{rel_suite}/agents/{base}: unknown/disallowed tool(s): {unknown}")
+        if base == "pm-critic.md":
+            forbidden = [t for t in ("write_file", "edit_file") if t in tools]
+            if forbidden:
+                errors.append(f"{rel_suite}/agents/{base}: forbidden write tool(s) present: {forbidden}")
+        if base == "pm-scout.md":
+            forbidden = [t for t in ("write_file", "edit_file", "run_command") if t in tools]
+            if forbidden:
+                errors.append(f"{rel_suite}/agents/{base}: forbidden tool(s) present: {forbidden}")
+    if agent_files and len(errors) == agent_err_before:
+        checks_passed.append(f"{rel_suite}: agents frontmatter & tool policy ({len(agent_files)} files)")
+
+    # Check skills/*/SKILL.md
+    skill_files = sorted(glob.glob(os.path.join(plugin_dir, "skills", "*", "SKILL.md")))
+    skill_err_before = len(errors)
+    if not skill_files:
+        errors.append(f"{rel_suite}: no skill SKILL.md files found under skills/*/")
+    for sf in skill_files:
+        skill_dir_name = os.path.basename(os.path.dirname(sf))
+        try:
+            fm = parse_frontmatter(sf)
+        except Exception as e:
+            errors.append(str(e))
+            continue
+        if fm.get("name") != skill_dir_name:
+            errors.append(
+                f"{rel_suite}/skills/{skill_dir_name}/SKILL.md: frontmatter name '{fm.get('name')}' != directory '{skill_dir_name}'"
+            )
+        if not str(fm.get("description", "")).strip():
+            errors.append(f"{rel_suite}/skills/{skill_dir_name}/SKILL.md: empty or missing description")
+    if skill_files and len(errors) == skill_err_before:
+        checks_passed.append(f"{rel_suite}: skills frontmatter ({len(skill_files)} skills)")
+
+    # Check relative references inside agents/*.md and skills/*/SKILL.md
+    ref_count = 0
+    ref_err_before = len(errors)
+    for doc in agent_files + skill_files:
+        rel_doc = os.path.relpath(doc, repo_root)
+        base_dir = os.path.dirname(doc)
+        with open(doc, "r", encoding="utf-8") as f:
+            content = f.read()
+        seen = set()
+        for m in ref_pattern.finditer(content):
+            ref_path = m.group(1).strip()
+            if ref_path in seen or "..." in ref_path:
+                continue
+            seen.add(ref_path)
+            ref_count += 1
+            target = os.path.normpath(os.path.join(base_dir, ref_path))
+            if "*" in ref_path:
+                glob_parent = target
+                while "*" in glob_parent:
+                    glob_parent = os.path.dirname(glob_parent)
+                if not os.path.isdir(glob_parent):
+                    errors.append(f"{rel_doc}: glob reference parent dir missing: {ref_path}")
+            else:
+                if not os.path.exists(target):
+                    errors.append(f"{rel_doc}: referenced path does not exist: {ref_path}")
+    if len(errors) == ref_err_before:
+        checks_passed.append(f"{rel_suite}: relative references resolved ({ref_count} checked)")
+
+    # Suite-specific checks for open-pm
+    if plugin_name == "open-pm":
+        leak_err_before = len(errors)
+        plugin_text_files = 0
+        for root, dirs, files in os.walk(plugin_dir):
+            dirs[:] = [d for d in dirs if d not in (".git",)]
+            for fn in files:
+                fpath = os.path.join(root, fn)
+                rel = os.path.relpath(fpath, repo_root)
+                try:
+                    with open(fpath, "r", encoding="utf-8") as f:
+                        body = f.read()
+                except UnicodeDecodeError:
+                    continue
+                plugin_text_files += 1
+                for tok in leaked_tokens:
+                    if tok in body:
+                        errors.append(f"leak guard: forbidden token '{tok}' found in {rel}")
+        if len(errors) == leak_err_before:
+            checks_passed.append(f"{rel_suite}: plugin leak guard ({plugin_text_files} files)")
+
+        version_err_before = len(errors)
+        collector_path = os.path.join(
+            plugin_dir, "skills", "pm-review", "scripts", "collect_evidence.mjs"
+        )
+        try:
+            with open(collector_path, "r", encoding="utf-8") as f:
+                collector_src = f.read()
+            m_field = re.search(r"version:\s*['\"]([^'\"]+)['\"]", collector_src)
+            m_comment = re.search(r"open-pm v([0-9]+\.[0-9]+\.[0-9]+)", collector_src)
+            if not m_field:
+                errors.append(f"{rel_suite}: version sync: collect_evidence.mjs missing JSON version field")
+            elif plugin_version and m_field.group(1) != plugin_version:
+                errors.append(
+                    f"{rel_suite}: version sync: collect_evidence.mjs version '{m_field.group(1)}' != plugin.json '{plugin_version}'"
+                )
+            if m_comment and plugin_version and m_comment.group(1) != plugin_version:
+                errors.append(
+                    f"{rel_suite}: version sync: collect_evidence.mjs header comment 'v{m_comment.group(1)}' != plugin.json 'v{plugin_version}'"
+                )
+        except Exception as e:
+            errors.append(f"{rel_suite}: version sync: failed to read collect_evidence.mjs: {e}")
+        if len(errors) == version_err_before:
+            checks_passed.append(f"{rel_suite}: collector version sync ({plugin_version})")
+
+# Whole-repo hygiene scan (avoid literal forbidden substrings in this script)
 forbidden_user_prefix = "/" + "Users" + "/"
 forbidden_mermaid_fence = "`" * 3 + "mermaid"
-hygiene_errors_before = len(errors)
+hygiene_err_before = len(errors)
 scanned_files = 0
 for root, dirs, files in os.walk(repo_root):
     dirs[:] = [d for d in dirs if d not in (".git",)]
@@ -245,74 +347,8 @@ for root, dirs, files in os.walk(repo_root):
             errors.append(f"hygiene: hardcoded personal path prefix found in {rel}")
         if forbidden_mermaid_fence in body:
             errors.append(f"hygiene: disallowed mermaid fence found in {rel}")
-if len(errors) == hygiene_errors_before:
+if len(errors) == hygiene_err_before:
     checks_passed.append(f"repo hygiene scan ({scanned_files} text files)")
-
-# Check 6: no leaked project/framework-specific tokens under plugins/open-pm/
-# Construct tokens dynamically so this script does not self-match its own scan.
-leaked_tokens = [
-    ".ml-" + "topbar",
-    "agy-" + "pet",
-    "Capacitor" + "Http",
-    "isNative" + "Platform",
-    "\u5728\u7ebf\u89d2\u8272\u5305",
-    "api." + "github.com",
-]
-leak_errors_before = len(errors)
-plugin_text_files = 0
-for root, dirs, files in os.walk(plugin_dir):
-    dirs[:] = [d for d in dirs if d not in (".git",)]
-    for fn in files:
-        fpath = os.path.join(root, fn)
-        rel = os.path.relpath(fpath, repo_root)
-        try:
-            with open(fpath, "r", encoding="utf-8") as f:
-                body = f.read()
-        except UnicodeDecodeError:
-            continue
-        plugin_text_files += 1
-        for tok in leaked_tokens:
-            if tok in body:
-                errors.append(f"leak guard: forbidden token '{tok}' found in {rel}")
-if len(errors) == leak_errors_before:
-    checks_passed.append(f"plugin leak guard ({plugin_text_files} files)")
-
-# Check 7: collect_evidence.mjs version matches plugin.json version
-version_errors_before = len(errors)
-manifest_path = os.path.join(plugin_dir, "plugin.json")
-collector_path = os.path.join(
-    plugin_dir, "skills", "pm-review", "scripts", "collect_evidence.mjs"
-)
-try:
-    with open(manifest_path, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
-    plugin_version = str(manifest.get("version", "")).strip()
-    if not plugin_version:
-        errors.append("version sync: plugin.json missing 'version'")
-except Exception as e:
-    plugin_version = ""
-    errors.append(f"version sync: failed to read plugin.json: {e}")
-
-try:
-    with open(collector_path, "r", encoding="utf-8") as f:
-        collector_src = f.read()
-    m_field = re.search(r"version:\s*['\"]([^'\"]+)['\"]", collector_src)
-    m_comment = re.search(r"open-pm v([0-9]+\.[0-9]+\.[0-9]+)", collector_src)
-    if not m_field:
-        errors.append("version sync: collect_evidence.mjs missing JSON version field")
-    elif plugin_version and m_field.group(1) != plugin_version:
-        errors.append(
-            f"version sync: collect_evidence.mjs version '{m_field.group(1)}' != plugin.json '{plugin_version}'"
-        )
-    if m_comment and plugin_version and m_comment.group(1) != plugin_version:
-        errors.append(
-            f"version sync: collect_evidence.mjs header comment 'v{m_comment.group(1)}' != plugin.json 'v{plugin_version}'"
-        )
-except Exception as e:
-    errors.append(f"version sync: failed to read collect_evidence.mjs: {e}")
-
-if len(errors) == version_errors_before:
-    checks_passed.append(f"collector version sync ({plugin_version})")
 
 for msg in checks_passed:
     print(f"[PASS] {msg}")
@@ -321,9 +357,12 @@ if errors:
         print(f"[FAIL] {err}", file=sys.stderr)
     sys.exit(1)
 PY
-then
-  PASS_COUNT=$((PASS_COUNT + 6))
+)"; then
+  echo "$PY_RESULT"
+  ADDED_PASS="$(printf '%s\n' "$PY_RESULT" | grep -c '^\[PASS\]' || true)"
+  PASS_COUNT=$((PASS_COUNT + ADDED_PASS))
 else
+  [[ -n "$PY_RESULT" ]] && echo "$PY_RESULT"
   FAIL_COUNT=$((FAIL_COUNT + 1))
 fi
 
@@ -342,50 +381,102 @@ fi
 
 # Live checks (--live only)
 if [[ "$MODE" == "live" ]]; then
-  LIVE_MANIFEST="${HOME}/.gemini/config/plugins/open-pm/plugin.json"
-  if [[ -f "$LIVE_MANIFEST" ]]; then
-    pass "live manifest exists at \$HOME/.gemini/config/plugins/open-pm/plugin.json"
-  else
-    fail "live manifest missing at \$HOME/.gemini/config/plugins/open-pm/plugin.json"
-  fi
-
   LIVE_JSON="$(agy plugin list --json)"
-  if python3 - "$LIVE_JSON" <<'PY'
+  if LIVE_OUT="$(python3 - "$REPO_ROOT" "$LIVE_JSON" "${PLUGIN_DIRS[@]}" <<'PY'
+import glob
 import json
+import os
+import re
 import sys
 
-plugins = json.loads(sys.argv[1])
-entry = next((p for p in plugins if p.get("name") == "open-pm"), None)
-if entry is None:
-    print("[FAIL] live check: 'open-pm' not found in agy plugin list --json", file=sys.stderr)
-    sys.exit(1)
+repo_root = sys.argv[1]
+plugins = json.loads(sys.argv[2])
+plugin_dirs = sys.argv[3:]
+home = os.environ.get("HOME", "")
+
+def strip_quotes(val: str) -> str:
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        return val[1:-1]
+    return val
+
+def parse_fm_name(path: str) -> str:
+    with open(path, "r", encoding="utf-8") as f:
+        text = f.read()
+    if not text.startswith("---\n"):
+        return ""
+    end = text.find("\n---", 4)
+    if end == -1:
+        return ""
+    for line in text[4:end].splitlines():
+        m = re.match(r"^name:\s*(.+)$", line)
+        if m:
+            return strip_quotes(m.group(1))
+    return ""
 
 errors = []
-if entry.get("enabled") is not True:
-    errors.append(f"open-pm enabled is {entry.get('enabled')!r}, expected True")
+passed = []
 
-expected_agents = {"pm-scout", "pm-director", "pm-critic"}
-actual_agents = set(entry.get("agents") or [])
-missing_agents = sorted(expected_agents - actual_agents)
-if missing_agents:
-    errors.append(f"open-pm missing agents: {missing_agents} (actual: {sorted(actual_agents)})")
+for plugin_dir in plugin_dirs:
+    rel_suite = os.path.relpath(plugin_dir, repo_root)
+    with open(os.path.join(plugin_dir, "plugin.json"), "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    name = str(manifest.get("name", "")).strip()
 
-expected_skills = {"pm-kickoff", "pm-refactor", "pm-review"}
-actual_skills = set(entry.get("skills") or [])
-missing_skills = sorted(expected_skills - actual_skills)
-if missing_skills:
-    errors.append(f"open-pm missing skills: {missing_skills} (actual: {sorted(actual_skills)})")
+    live_manifest = os.path.join(home, ".gemini", "config", "plugins", name, "plugin.json")
+    if os.path.isfile(live_manifest):
+        passed.append(f"live manifest exists at $HOME/.gemini/config/plugins/{name}/plugin.json ({rel_suite})")
+    else:
+        errors.append(f"live manifest missing at $HOME/.gemini/config/plugins/{name}/plugin.json ({rel_suite})")
+        continue
 
+    entry = next((p for p in plugins if p.get("name") == name), None)
+    if entry is None:
+        errors.append(f"live check: '{name}' not found in agy plugin list --json")
+        continue
+
+    suite_errs = []
+    if entry.get("enabled") is not True:
+        suite_errs.append(f"{name} enabled is {entry.get('enabled')!r}, expected True")
+
+    expected_agents = {
+        parse_fm_name(p)
+        for p in glob.glob(os.path.join(plugin_dir, "agents", "*.md"))
+    } - {""}
+    actual_agents = set(entry.get("agents") or [])
+    missing_agents = sorted(expected_agents - actual_agents)
+    if missing_agents:
+        suite_errs.append(f"{name} missing agents: {missing_agents} (actual: {sorted(actual_agents)})")
+
+    expected_skills = {
+        parse_fm_name(p)
+        for p in glob.glob(os.path.join(plugin_dir, "skills", "*", "SKILL.md"))
+    } - {""}
+    actual_skills = set(entry.get("skills") or [])
+    missing_skills = sorted(expected_skills - actual_skills)
+    if missing_skills:
+        suite_errs.append(f"{name} missing skills: {missing_skills} (actual: {sorted(actual_skills)})")
+
+    if suite_errs:
+        errors.extend(suite_errs)
+    else:
+        passed.append(
+            f"live check: {name} enabled with {len(expected_agents)} agents and {len(expected_skills)} skills"
+        )
+
+for msg in passed:
+    print(f"[PASS] {msg}")
 if errors:
     for e in errors:
-        print(f"[FAIL] live check: {e}", file=sys.stderr)
+        print(f"[FAIL] {e}", file=sys.stderr)
     sys.exit(1)
-
-print("[PASS] live check: open-pm enabled with all expected agents and skills")
 PY
-  then
-    PASS_COUNT=$((PASS_COUNT + 1))
+)"; then
+    echo "$LIVE_OUT"
+    ADDED_LIVE="$(printf '%s\n' "$LIVE_OUT" | grep -c '^\[PASS\]' || true)"
+    PASS_COUNT=$((PASS_COUNT + ADDED_LIVE))
   else
+    [[ -n "$LIVE_OUT" ]] && echo "$LIVE_OUT"
     FAIL_COUNT=$((FAIL_COUNT + 1))
   fi
 fi
