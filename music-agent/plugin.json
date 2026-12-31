@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "open-music",
+  "displayName": "Open Music",
+  "version": "0.1.0",
+  "description": "Open-source AI music production suite covering taste-clustered songwriting, Phase 0 open-model shootouts, declarative multi-track stems, and 24-bit lossless FLAC mastering QC.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/music-compose Cluster my taste profile into a cohesive album plan and write grounded, non-cliche bilingual lyrics with word-level .lrc timing",
+    "/music-produce Run a Phase 0 open-model shootout on the same reference lyrics, then produce stems and declarative multi-track JSON configs",
+    "/music-master Audit stems, .lrc sync, and audio headers with audio_qc.py, then apply the 24-bit 96k/192k FLAC mastering chain"
+  ],
+  "author": {
+    "name": "openAgents"
+  },
+  "license": "MIT",
+  "keywords": [
+    "music",
+    "ai-music",
+    "songwriting",
+    "mastering",
+    "flac",
+    "lrc",
+    "multi-track",
+    "audio-qc"
+  ]
+}
