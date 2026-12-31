@@ -35,10 +35,15 @@ description: 解耦并发 AI 影视拍摄与云端 GPU 调度技能。涵盖参�
    - 强制校验 **VAE tile 尺寸与训练配置完全一致**；如遇显存 OOM，**改为单 tile 分批解码（batch=1 tile），绝不篡改训练期 RoPE tile 尺寸**。
    - 强制校验每镜帧数上限在安全区间内，防止非法显存访问与马赛克/撕裂伪影。
 5. **解耦并发拍摄与尾队列**  
-   - 持续从主队列拉取待拍批次（让 GPU 始终满载）：
+   - 持续从主队列拉取待拍批次（让 GPU 始终满载）；多卡并行时传入 `--worker <id>` 标记归属（省略则默认为 `default`）：
      ```bash
      python3 skills/movie-shoot/scripts/shot_manifest_tool.py next-batch \
-       --manifest work/ep01_manifest.json --size 4 --claim
+       --manifest work/ep01_manifest.json --size 4 --claim --worker gpu-1
+     ```
+   - 若某 worker 失联留下 `shooting` 僵尸镜，执行回收（支持 `--worker` 与 `--older-than-sec` 过滤，`main` 镜回 `pending`，`tail` 镜回 `requeued`）：
+     ```bash
+     python3 skills/movie-shoot/scripts/shot_manifest_tool.py recover-stale \
+       --manifest work/ep01_manifest.json --worker gpu-1 --older-than-sec 600
      ```
    - 单镜一旦生成完成：**立即校验可读性/时长/无坏帧并下载落盘**，马上更新清单：
      ```bash
@@ -52,6 +57,7 @@ description: 解耦并发 AI 影视拍摄与云端 GPU 调度技能。涵盖参�
        --manifest work/ep01_manifest.json --id S002 --error "oom_or_corrupt"
      ```
      若 `requeue` 返回非零退出码（`3`，已达重试上限），立即执行 `mark --status quarantined` 并上报，**禁止死循环重试**。
+     处于终态（`done` / `quarantined`）的镜头默认拒绝 `requeue`（退出码 `1`）；仅在确认需人工重拍时显式传入 `--force-terminal`。
    - 如处于 **Mode A（样片校准）**，仅投喂标记 `pilot_candidate: true` 的样片批次，完成即移交 `movie-post` 与 `movie-qc` 锁定黄金样片基准。
 6. **汇总与强制关机归零**  
    - 输出清单汇总：

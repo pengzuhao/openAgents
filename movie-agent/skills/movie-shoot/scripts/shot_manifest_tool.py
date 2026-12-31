@@ -2,11 +2,12 @@
 """Shot manifest state machine and tail retry queue CLI (stdlib only).
 
 Subcommands:
-  init        Create a shot manifest from a count or JSON shot list.
-  next-batch  Fetch the next batch (main queue first, then tail retry queue).
-  mark        Update a shot status and optional media metrics.
-  requeue     Push a failed shot onto the tail retry queue (enforces max_retries).
-  summary     Print status counts, completion stats, and shutdown safety flag.
+  init          Create a shot manifest from a count or JSON shot list.
+  next-batch    Fetch the next batch (main queue first, then tail retry queue).
+  mark          Update a shot status and optional media metrics.
+  requeue       Push a failed shot onto the tail retry queue (enforces max_retries).
+  recover-stale Reset shooting shots left behind by disconnected workers.
+  summary       Print status counts, completion stats, and shutdown safety flag.
 
 Exit codes:
   0 - success
@@ -32,6 +33,18 @@ MARKABLE_STATUSES = ("pending", "shooting", "done", "failed", "quarantined")
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def parse_iso_utc(ts: str | None) -> datetime | None:
+    if not ts or not isinstance(ts, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
 
 
 def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
@@ -86,6 +99,8 @@ def parse_shots_arg(shots_arg: str, default_max_retries: int, now: str) -> list[
                     "duration_s": None,
                     "rms_dbfs": None,
                     "error": None,
+                    "worker": None,
+                    "claimed_at": None,
                     "requeued_at": None,
                     "updated_at": now,
                 }
@@ -134,6 +149,8 @@ def parse_shots_arg(shots_arg: str, default_max_retries: int, now: str) -> list[
                 "duration_s": None,
                 "rms_dbfs": None,
                 "error": None,
+                "worker": None,
+                "claimed_at": None,
                 "requeued_at": None,
                 "updated_at": now,
             }
@@ -201,8 +218,11 @@ def cmd_next_batch(args: argparse.Namespace) -> int:
     selected = candidates[: args.size]
     if args.claim and selected:
         now = utc_now()
+        worker_id = args.worker or "default"
         for shot in selected:
             shot["status"] = "shooting"
+            shot["worker"] = worker_id
+            shot["claimed_at"] = now
             shot["attempts"] = int(shot.get("attempts", 0)) + 1
             shot["updated_at"] = now
         manifest["updated_at"] = now
@@ -222,6 +242,8 @@ def cmd_next_batch(args: argparse.Namespace) -> int:
                         "queue": s.get("queue", "main"),
                         "retries": s.get("retries", 0),
                         "attempts": s.get("attempts", 0),
+                        "worker": s.get("worker"),
+                        "claimed_at": s.get("claimed_at"),
                     }
                     for s in selected
                 ],
@@ -243,6 +265,9 @@ def cmd_mark(args: argparse.Namespace) -> int:
 
     shot["status"] = args.status
     shot["updated_at"] = now
+    if args.status != "shooting":
+        shot["worker"] = None
+        shot["claimed_at"] = None
     if args.status == "done":
         shot["error"] = None
     elif args.error is not None:
@@ -264,6 +289,21 @@ def cmd_requeue(args: argparse.Namespace) -> int:
     manifest_path = Path(args.manifest)
     manifest = load_manifest(manifest_path)
     shot = find_shot(manifest, args.id)
+
+    if shot.get("status") in ("done", "quarantined") and not args.force_terminal:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "error": "cannot_requeue_terminal_status",
+                    "id": shot["id"],
+                    "status": shot.get("status"),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 1
 
     effective_max = (
         args.max_retries
@@ -294,6 +334,8 @@ def cmd_requeue(args: argparse.Namespace) -> int:
     shot["retries"] = current_retries + 1
     shot["status"] = "requeued"
     shot["queue"] = "tail"
+    shot["worker"] = None
+    shot["claimed_at"] = None
     shot["requeued_at"] = now
     shot["updated_at"] = now
     if args.error is not None:
@@ -302,6 +344,49 @@ def cmd_requeue(args: argparse.Namespace) -> int:
     manifest["updated_at"] = now
     atomic_write_json(manifest_path, manifest)
     print(json.dumps({"ok": True, "shot": shot}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_recover_stale(args: argparse.Namespace) -> int:
+    if args.older_than_sec < 0:
+        raise ValueError("--older-than-sec must be >= 0")
+    manifest_path = Path(args.manifest)
+    manifest = load_manifest(manifest_path)
+    now_dt = datetime.now(timezone.utc).replace(microsecond=0)
+    now = now_dt.isoformat().replace("+00:00", "Z")
+
+    recovered_ids: list[str] = []
+    for shot in manifest["shots"]:
+        if shot.get("status") != "shooting":
+            continue
+        if args.worker is not None and shot.get("worker") != args.worker:
+            continue
+        if args.older_than_sec > 0:
+            ref_dt = parse_iso_utc(shot.get("claimed_at")) or parse_iso_utc(shot.get("updated_at"))
+            if ref_dt is not None and (now_dt - ref_dt).total_seconds() < args.older_than_sec:
+                continue
+
+        shot["status"] = "requeued" if shot.get("queue") == "tail" else "pending"
+        shot["worker"] = None
+        shot["claimed_at"] = None
+        shot["updated_at"] = now
+        recovered_ids.append(shot["id"])
+
+    if recovered_ids:
+        manifest["updated_at"] = now
+        atomic_write_json(manifest_path, manifest)
+
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "recovered_count": len(recovered_ids),
+                "recovered_ids": recovered_ids,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 
@@ -366,6 +451,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_next.add_argument("--manifest", required=True, help="Manifest JSON path.")
     p_next.add_argument("--size", type=int, default=4, help="Batch size (default: 4).")
     p_next.add_argument("--claim", action="store_true", help="Atomically mark returned shots as shooting.")
+    p_next.add_argument("--worker", default=None, help="Worker ID recorded when --claim is set (default: default).")
     p_next.add_argument("--pilot-only", action="store_true", help="Only consider pilot_candidate shots.")
     group = p_next.add_mutually_exclusive_group()
     group.add_argument("--no-tail", action="store_true", help="Only return main-queue pending shots.")
@@ -387,7 +473,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_req.add_argument("--id", required=True, help="Shot ID.")
     p_req.add_argument("--error", default=None, help="Reason for retry.")
     p_req.add_argument("--max-retries", type=int, default=None, help="Override retry limit.")
+    p_req.add_argument(
+        "--force-terminal",
+        action="store_true",
+        help="Allow requeueing shots in done or quarantined status.",
+    )
     p_req.set_defaults(func=cmd_requeue)
+
+    p_rec = sub.add_parser("recover-stale", help="Reset stale shooting shots back to pending/requeued.")
+    p_rec.add_argument("--manifest", required=True, help="Manifest JSON path.")
+    p_rec.add_argument("--worker", default=None, help="Only recover shots owned by this worker ID.")
+    p_rec.add_argument(
+        "--older-than-sec",
+        type=int,
+        default=0,
+        help="Only recover shots claimed/updated at least this many seconds ago (default: 0).",
+    )
+    p_rec.set_defaults(func=cmd_recover_stale)
 
     p_sum = sub.add_parser("summary", help="Print manifest status summary.")
     p_sum.add_argument("--manifest", required=True, help="Manifest JSON path.")

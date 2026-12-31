@@ -3,7 +3,7 @@
   "name": "open-movie",
   "displayName": "Open Movie",
   "version": "0.1.0",
-  "description": "End-to-end AI filmmaking agent suite for full-length narrative adaptation, decoupled GPU shooting pipelines, resilient unattended recovery, audio-video mastering, and dual-track QC.",
+  "description": "端到端 AI 影视制作套件，涵盖长叙事分集改编、解耦 GPU 并发拍摄与多卡分片调度、断线无人值守恢复、音画母带精修及双轨 QC 质检。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/movie-script 把这段完整小说章节拆成连贯分集剧本，锁死角色音色与每镜台词长度",

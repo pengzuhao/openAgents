@@ -52,6 +52,17 @@ HIGH_RISK_POLYPHONES: dict[str, tuple[str, str]] = {
     "盛": ("shèng / chéng", "Distinguish flourishing vs. ladle/hold; rewrite 装满 for chéng."),
     "角": ("jiǎo / jué", "Distinguish corner/horn vs. role; rewrite 演员/角色 explicitly."),
     "干": ("gān / gàn", "Distinguish dry vs. do/trunk; rewrite 做/干燥 if ambiguous."),
+    "校": ("jiào / xiào", "Distinguish calibrate/proofread (jiào, e.g. 校准/校对) vs. school (xiào); rewrite 核对/校准 if ambiguous."),
+    "为": ("wéi / wèi", "Distinguish act as/become vs. for; clarify context."),
+    "落": ("luò / là / lào", "Distinguish fall vs. leave behind/colloquial; rewrite 掉落/遗漏."),
+    "背": ("bèi / bēi", "Distinguish back/recite vs. carry on back; clarify context."),
+    "散": ("sàn / sǎn", "Distinguish disperse vs. loose; rewrite 散开/松散."),
+    "卷": ("juǎn / juàn", "Distinguish roll up vs. scroll/exam paper; clarify context."),
+    "舍": ("shě / shè", "Distinguish give up vs. house/dorm; rewrite 放弃/宿舍."),
+    "载": ("zài / zǎi", "Distinguish carry/load vs. record/year; clarify context."),
+    "供": ("gōng / gòng", "Distinguish supply vs. confess/offering; clarify context."),
+    "削": ("xuē / xiāo", "Literary vs. peel/pare; rewrite 削减/刮去 if ambiguous."),
+    "塞": ("sāi / sè / sài", "Distinguish stuff vs. block vs. frontier pass; rewrite 堵住/塞进."),
 }
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
