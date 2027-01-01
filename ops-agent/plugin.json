@@ -1,0 +1,26 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "open-ops",
+  "displayName": "Open Ops",
+  "version": "0.1.0",
+  "description": "面向 Linux 主机与云原生节点的现场运维与排障插件：内置 8 态防假绿、伪只读黑名单、L0–L4 三道变更闸门、E1..En 可复核故障报告与四档沟通深度。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/ops-triage 对 Linux 主机/节点做 G0–G8 有界 L0 只读取证（8 态防假绿 + 方向 A–H 结论卡）",
+    "/ops-change 按 L0–L4 三道闸门校验变更命令、生成 5 行变更单或 L4 复述授权回执",
+    "/ops-report 按 E1..En 证据编号、假设证伪表与授权留痕生成并审计可复核故障报告"
+  ],
+  "author": {
+    "name": "openAgents"
+  },
+  "license": "MIT",
+  "keywords": [
+    "ops",
+    "sre",
+    "linux",
+    "triage",
+    "change-safety",
+    "incident-report",
+    "open-source"
+  ]
+}

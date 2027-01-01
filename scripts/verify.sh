@@ -217,6 +217,7 @@ READ_ONLY_JUDGES = {
     "movie-qc.md",
     "music-master-qc.md",
     "agi-verifier.md",
+    "ops-auditor.md",
 }
 
 seen_plugins = {}
@@ -715,6 +716,180 @@ if agi_dir.is_dir():
             errors.append(f"smoke state_ledger reset check: expected tripped=false & scopeLock=true, got {cb}")
     if len(errors) == ok_before:
         passed.append("smoke test: state_ledger.py (pos exit 0, dup round exit 1, breaker trip exit 2 -> reset exit 0)")
+
+# 4. ops-agent CLI smoke tests
+ops_dir = repo_root / "ops-agent"
+if ops_dir.is_dir():
+    guard_py = ops_dir / "skills" / "ops-change" / "scripts" / "ops_guard.py"
+    audit_py = ops_dir / "skills" / "ops-report" / "scripts" / "report_audit.py"
+
+    ok_before = len(errors)
+    p_allow = expect_rc(
+        "ops_guard check-cmd L0 pos",
+        [sys.executable, str(guard_py), "check-cmd", "--cmd", "df -h", "--level", "L0"],
+        0,
+    )
+    if p_allow is not None:
+        data = json.loads(p_allow.stdout)
+        if data.get("verdict") != "ALLOW":
+            errors.append(f"smoke ops_guard L0 pos: expected ALLOW, got {data}")
+
+    expect_rc(
+        "ops_guard pseudo-readonly neg",
+        [sys.executable, str(guard_py), "check-cmd", "--cmd", "find / -type f", "--level", "L0"],
+        2,
+    )
+    expect_rc(
+        "ops_guard wildcard write neg",
+        [sys.executable, str(guard_py), "check-cmd", "--cmd", "systemctl restart 'app*'", "--level", "L2"],
+        3,
+    )
+    p_l4 = expect_rc(
+        "ops_guard L4 redline neg",
+        [sys.executable, str(guard_py), "check-cmd", "--cmd", "iptables -F", "--level", "L4"],
+        4,
+    )
+    if p_l4 is not None:
+        data = json.loads(p_l4.stdout)
+        if "【已拦截 · L4】" not in data.get("receipt", ""):
+            errors.append(f"smoke ops_guard L4 neg: expected receipt, got {data}")
+
+    expect_rc(
+        "ops_guard verify-auth pos",
+        [
+            sys.executable,
+            str(guard_py),
+            "verify-auth",
+            "--object",
+            "/etc/nginx/nginx.conf",
+            "--reply",
+            "确认执行 L4 /etc/nginx/nginx.conf",
+        ],
+        0,
+    )
+    expect_rc(
+        "ops_guard verify-auth neg",
+        [
+            sys.executable,
+            str(guard_py),
+            "verify-auth",
+            "--object",
+            "/etc/nginx/nginx.conf",
+            "--reply",
+            "可以",
+        ],
+        2,
+    )
+    p_agg1 = expect_rc(
+        "ops_guard aggregate-status precedence pos",
+        [sys.executable, str(guard_py), "aggregate-status", "--statuses", "正常", "无权限"],
+        0,
+    )
+    if p_agg1 is not None and json.loads(p_agg1.stdout).get("groupStatus") != "无权限":
+        errors.append(f"smoke ops_guard agg1: unexpected output {p_agg1.stdout!r}")
+    p_agg2 = expect_rc(
+        "ops_guard aggregate-status all-na pos",
+        [sys.executable, str(guard_py), "aggregate-status", "--statuses", "不适用", "不适用"],
+        0,
+    )
+    if p_agg2 is not None and json.loads(p_agg2.stdout).get("groupStatus") != "不适用":
+        errors.append(f"smoke ops_guard agg2: unexpected output {p_agg2.stdout!r}")
+    expect_rc(
+        "ops_guard aggregate-status invalid neg",
+        [sys.executable, str(guard_py), "aggregate-status", "--statuses", "未知状态"],
+        1,
+    )
+    if len(errors) == ok_before:
+        passed.append("smoke test: ops_guard.py (L0 allow, pseudo-ro exit 2, wildcard exit 3, L4 exit 4, auth & 8-state)")
+
+    ok_before = len(errors)
+    good_report = tmp_dir / "ops_report_ok.md"
+    good_report.write_text(
+        "\n".join(
+            [
+                "# web-01 端口阻断处置记录（2026-12-31）",
+                "",
+                "> 严重度：P2",
+                "",
+                "## 1. 概述",
+                "对象：web-01；结论：最可能为防火墙误拦（E1）。",
+                "",
+                "## 2. 时间线",
+                "| 时间 | 事件 | 执行人 | 证据 |",
+                "| --- | --- | --- | --- |",
+                "| 10:00 +08:00 | 探测超时 | ops | E1 |",
+                "",
+                "## 3. 证据",
+                "### E1：端口连通性检查",
+                "```text",
+                "$ nc -zv -w 2 10.0.0.10 443",
+                "timed out",
+                "```",
+                "### E2：复验输出",
+                "```text",
+                "$ nc -zv -w 2 10.0.0.10 443",
+                "succeeded!",
+                "```",
+                "",
+                "## 4. 根因",
+                "最可能为策略误拦。",
+                "| # | 假设 | 支持证据 | 反证条件 | 最小验证命令 | 结论 |",
+                "| --- | --- | --- | --- | --- | --- |",
+                "| H1 | 防火墙丢包 | E1 | 若规则放行且无丢包计数则排除 | `nft list ruleset` | 待验 |",
+                "",
+                "## 5. 处置与验证",
+                "- 动作：L3 精确放行 443 端口",
+                "- 授权依据：CHG-20261231-1 | L3 | 用户回复：“确认执行 443 放行”",
+                "- 验证结果：已恢复（E2）",
+                "",
+                "## 6. 遗留风险与盲区",
+                "- 未验证：上游安全组审计日志（无权限）",
+                "- 暴露面变化：改前 443 拦截 -> 改后仅内网段 10.0.0.0/24 放行",
+                "",
+                "## 7. 复盘",
+                "1. 变更前先导规则快照。",
+                "",
+                "取证时间点：2026-12-31 10:20 +08:00",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    bad_report = tmp_dir / "ops_report_bad.md"
+    bad_report.write_text(
+        "\n".join(
+            [
+                "# bad-report",
+                "## 1. 概述",
+                "最可能异常（E9）。",
+                "## 2. 时间线",
+                "| 10:00 | 超时 | E1 |",
+                "## 3. 证据",
+                "### E1：占位",
+                "## 4. 根因",
+                "推测异常。",
+                "## 5. 处置与验证",
+                "- 动作：L3 修改防火墙",
+                "- 授权依据：已获用户确认",
+                "## 6. 遗留风险",
+                "无",
+                "## 7. 复盘",
+                "无",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    p_rep_ok = expect_rc("report_audit pos", [sys.executable, str(audit_py), str(good_report)], 0)
+    if p_rep_ok is not None and json.loads(p_rep_ok.stdout).get("ok") is not True:
+        errors.append(f"smoke report_audit pos: expected ok=true, got {p_rep_ok.stdout!r}")
+    p_rep_neg = expect_rc("report_audit neg", [sys.executable, str(audit_py), str(bad_report)], 2)
+    if p_rep_neg is not None:
+        codes = {i.get("code") for i in json.loads(p_rep_neg.stdout).get("issues", [])}
+        for exp_code in ("DANGLING_EVIDENCE_REF", "MISSING_HYPOTHESIS_TABLE", "WEAK_AUTH_BASIS"):
+            if exp_code not in codes:
+                errors.append(f"smoke report_audit neg: missing expected code {exp_code}, got {codes}")
+    if len(errors) == ok_before:
+        passed.append("smoke test: report_audit.py (pos exit 0, neg exit 2 with dangling E9 + hypothesis + weak auth)")
 
 for msg in passed:
     print(f"[PASS] {msg}")
